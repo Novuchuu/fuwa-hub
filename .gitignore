@@ -1,0 +1,9 @@
+# Builds and the installer: never in git.
+Fuwa Hub Setup.exe
+app/node_modules/
+tools/last-update-log.txt
+*.lnk
+app/build/
+app/.svelte-kit/
+app/src-tauri/target/
+app/src-tauri/gen/
