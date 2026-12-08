@@ -1,0 +1,14 @@
+---
+description: Fuwa Hub — agent defaults (local-first, small diffs)
+alwaysApply: true
+---
+
+- Read `/AGENTS.md` at the start of every task before browsing the repo tree.
+- Fuwa is local-first: no telemetry, cloud services, or user accounts in the hub.
+- Do not touch signing, keystores, minisign keys, or release secrets; never create a new keystore.
+- Before opening a PR, run `npm run verify` from `app/` (and `cargo test` / `cargo fmt` when Rust changes).
+- Keep diffs small and scoped; match existing plain-English comments and commit message style.
+- Prefer editing `hub.ts` + tests for UI state; keep Windows docking logic in `dock.rs` / `apps.rs`.
+- This repo is Windows-only for docking; do not add Android JNI/R8 guard machinery here.
+- Do not run full `tauri build` or fuwa-dev `make-release` unless the user explicitly asks.
+- Update `AGENTS.md` when commands, version locations, or top-level structure change.
