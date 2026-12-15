@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { targetEnabled, targetHint } from '$lib/commands';
+import { targetEnabled } from '$lib/commands';
 
 describe('command writer gates', () => {
-  it('only note is enabled in this run', () => {
+  it('all quick-add targets are enabled when apps are wired', () => {
     expect(targetEnabled('note')).toBe(true);
-    expect(targetEnabled('task')).toBe(false);
-    expect(targetHint('task')).toMatch(/Coming soon/);
+    expect(targetEnabled('task')).toBe(true);
   });
 });

@@ -22,7 +22,7 @@
       }
     ],
     "security": { "csp": null },
-    "enableGtkAppId": true
+    "enableGTKAppId": true
   },
   "bundle": {
     "active": true,

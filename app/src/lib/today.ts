@@ -1,23 +1,35 @@
 import { parseTodayFile, wasApplied, type TodayFile } from '@fuwa/core/hub';
-import { hubReadToday } from '@fuwa/core/native';
+import { hubInboxList, hubReadToday } from '@fuwa/core/native';
+import type { CardsToday, FocusToday, NoteToday, PlanToday } from './timeline';
 import type { QuickApp } from './apps';
 
-export type NoteToday = TodayFile & {
-  wordCount?: number;
-  lineCount?: number;
-  lines?: { id: string; text: string; mod?: number }[];
-};
+export type { NoteToday } from './timeline';
 
-export async function readAppToday(app: QuickApp): Promise<NoteToday | null> {
+export async function readAppToday<T>(app: QuickApp): Promise<T | null> {
   const raw = await hubReadToday(app);
-  return parseTodayFile(raw) as NoteToday | null;
+  return parseTodayFile(raw) as T | null;
+}
+
+export async function loadAllToday(): Promise<{
+  focus: FocusToday | null;
+  plan: PlanToday | null;
+  note: NoteToday | null;
+  cards: CardsToday | null;
+}> {
+  const [focus, plan, note, cards] = await Promise.all([
+    readAppToday<FocusToday>('focus'),
+    readAppToday<PlanToday>('plan'),
+    readAppToday<NoteToday>('note'),
+    readAppToday<CardsToday>('cards'),
+  ]);
+  return { focus, plan, note, cards };
 }
 
 export function notePending(applied: TodayFile | null, cmdId: string): boolean {
   return !wasApplied(applied, cmdId);
 }
 
-export function mergeTimeline(notes: NoteToday | null): { id: string; text: string; app: 'note'; at?: string }[] {
-  if (!notes?.lines?.length) return [];
-  return notes.lines.map((l) => ({ id: l.id, text: l.text, app: 'note' as const }));
+export async function waitingForApp(app: QuickApp): Promise<boolean> {
+  const inbox = await hubInboxList(app);
+  return inbox.length > 0;
 }
