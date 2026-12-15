@@ -22,7 +22,7 @@
       }
     ],
     "security": { "csp": null },
-    "linux": { "appId": "fuwa-hub" }
+    "enableGtkAppId": true
   },
   "bundle": {
     "active": true,
