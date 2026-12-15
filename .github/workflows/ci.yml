@@ -14,21 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Require FUWA_CORE_TOKEN
-        env:
-          FUWA_CORE_TOKEN: ${{ secrets.FUWA_CORE_TOKEN }}
-        run: |
-          if [ -z "${FUWA_CORE_TOKEN}" ]; then
-            echo "::error::Add Actions secret FUWA_CORE_TOKEN (read Novuchuu/fuwa-core)."
-            exit 1
-          fi
-
-      - uses: actions/checkout@v4
+      - name: Checkout fuwa-core
+        uses: actions/checkout@v4
         with:
           repository: Novuchuu/fuwa-core
           ref: main
           path: fuwa-core
-          token: ${{ secrets.FUWA_CORE_TOKEN }}
           persist-credentials: false
 
       - uses: actions/setup-node@v4
