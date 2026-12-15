@@ -33,3 +33,15 @@ export async function waitingForApp(app: QuickApp): Promise<boolean> {
   const inbox = await hubInboxList(app);
   return inbox.length > 0;
 }
+
+const HUB_APPS: QuickApp[] = ['focus', 'plan', 'note', 'cards'];
+
+export async function waitingByApp(): Promise<Record<QuickApp, boolean>> {
+  const pairs = await Promise.all(HUB_APPS.map(async (app) => [app, await waitingForApp(app)] as const));
+  return Object.fromEntries(pairs) as Record<QuickApp, boolean>;
+}
+
+export function appDisplayName(app: QuickApp): string {
+  const names: Record<QuickApp, string> = { focus: 'Focus', plan: 'Plan', note: 'Note', cards: 'Cards' };
+  return names[app];
+}

@@ -4,6 +4,7 @@ import type { HubApp, HubEntity, HubOp } from '@fuwa/core/hub';
 export type UndoEntry = {
   at: number;
   label: string;
+  cmdId?: string;
   run: () => Promise<void>;
 };
 
@@ -23,12 +24,21 @@ export function pushUndo(entry: Omit<UndoEntry, 'at'>): void {
   }, TOAST_MS);
 }
 
+export type UndoHook = () => void;
+
+let onUndo: UndoHook | null = null;
+
+export function setUndoHook(hook: UndoHook | null): void {
+  onUndo = hook;
+}
+
 export async function runUndo(): Promise<boolean> {
   if (!undo) return false;
   const e = undo;
   undo = null;
   if (timer) clearTimeout(timer);
   await e.run();
+  onUndo?.();
   return true;
 }
 

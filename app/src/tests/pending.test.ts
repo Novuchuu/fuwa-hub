@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { reconcilePending, dropPendingId } from '$lib/pending';
+import type { PendingItem } from '$lib/commands';
+
+const base: PendingItem = {
+  id: 'c-1',
+  eid: 'e-1',
+  app: 'note',
+  text: 'hi',
+  at: 1,
+  status: 'pending',
+};
+
+describe('pending reconciliation', () => {
+  it('drops an item when today marks the command applied', () => {
+    const next = reconcilePending([base], {
+      note: { app: 'note', applied: [{ id: 'c-1', ok: true }] },
+    });
+    expect(next).toEqual([]);
+  });
+
+  it('marks error when apply failed', () => {
+    const next = reconcilePending([base], {
+      note: { app: 'note', applied: [{ id: 'c-1', ok: false, err: 'nope' }] },
+    });
+    expect(next[0]?.status).toBe('error');
+    expect(next[0]?.err).toBe('nope');
+  });
+
+  it('drops pending by command id for undo', () => {
+    expect(dropPendingId([base, { ...base, id: 'c-2' }], 'c-1')).toHaveLength(1);
+  });
+});
