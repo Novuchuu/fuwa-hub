@@ -1,7 +1,7 @@
 {
   "name": "fuwa-hub",
-  "version": "0.1.0",
-  "description": "Fuwa Focus, Note and Plan in one window.",
+  "version": "0.2.0",
+  "description": "Fuwa suite dashboard — reads today summaries, sends local commands.",
   "type": "module",
   "private": true,
   "scripts": {
@@ -15,6 +15,9 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@fontsource/fraunces": "^5.2.5",
+    "@fontsource/jetbrains-mono": "^5.2.5",
+    "@fontsource/nunito-sans": "^5.2.5",
     "@fontsource/shippori-mincho": "^5.3.0",
     "@fontsource/zen-maru-gothic": "^5.3.1",
     "@tauri-apps/api": "^2"

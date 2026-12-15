@@ -1,263 +1,187 @@
 <script lang="ts">
-  // The hub's window: a top bar with the app tabs, and one or two panes below it. The panes on this page are only
-  // placeholders: the apps' real windows are laid exactly over them (see place()), so what you see and use in a
-  // pane is the app itself.
-  import "../app.css";
-  import { onMount, untrack } from "svelte";
-  import * as api from "$lib/api";
-  import { APPS, clicked, current, keyName, open, shortcut, split, start, toggleSplit, type Slug, type View } from "$lib/hub";
+  import { onMount } from 'svelte';
+  import '../app.css';
+  import { APPS, type HubTarget } from '$lib/apps';
+  import { readAppToday, mergeTimeline, notePending, type NoteToday } from '$lib/today';
+  import { parseQuickAdd, previewLabel } from '$lib/quickadd';
+  import { sendFromPreview, targetEnabled, targetHint, type PendingItem } from '$lib/commands';
+  import { hubInboxList } from '@fuwa/core/native';
+  import { launchApp, syncStrip } from '$lib/native';
+  import { weekdayShort, monthShort, dateNum, today } from '@fuwa/core/dates';
 
-  type Status = "opening" | "ready" | "missing" | "failed" | "closed";
+  const TARGETS: HubTarget[] = ['task', 'habit', 'event', 'note', 'card'];
+  let theme = $state<'fuwa' | 'dango'>('fuwa');
+  let half = $state(false);
+  let fullDay = $state(false);
+  let quick = $state(false);
+  let targetIx = $state(3);
+  let quickText = $state('');
+  let noteToday = $state<NoteToday | null>(null);
+  let pending = $state<PendingItem[]>([]);
+  let syncLine = $state('Synced locally');
+  let keysOpen = $state(false);
 
-  let view = $state<View>(start);
-  let status = $state<Record<string, Status>>({});
-  let problem = $state<Record<string, string>>({});
-  let docking = $state(true);
-  let help = $state(false);
-  let note = $state("");
-  let panesEl = $state<HTMLElement>();
-  const paneEls: HTMLElement[] = $state([]);
+  const target = $derived(TARGETS[targetIx]);
+  const preview = $derived(parseQuickAdd(quickText, target));
+  const headerDay = $derived(`${weekdayShort(today())} ${monthShort(today())} ${dateNum(today())}`);
 
-  const app = (slug: string) => APPS.find((a) => a.slug === slug)!;
-
-  // The pane that should get the keyboard after the next placing (only after you change something, not on resize).
-  let giveKeyboard = false;
-
-  function act(next: View) {
-    giveKeyboard = true;
-    view = next;
-  }
-
-  function key(name: string) {
-    if (name === "help") help = !help;
-    else if (!help) act(shortcut(view, name));
-  }
-
-  // Lay the docked windows over their panes. Sizes are in physical pixels (a 150% screen has 1.5 per CSS pixel).
-  async function placeNow() {
-    if (help) return api.hideAll();
-    const ratio = window.devicePixelRatio || 1;
-    const inset = split(view) ? 3 : 0; // side by side, leave room for the active pane's outline
-    const panes = view.panes.flatMap((slug, i) => {
-      const el = paneEls[i];
-      if (!el || status[slug] !== "ready") return [];
-      const r = el.getBoundingClientRect();
-      return [{ slug, x: Math.round((r.left + inset) * ratio), y: Math.round((r.top + inset) * ratio), w: Math.round((r.width - 2 * inset) * ratio), h: Math.round((r.height - 2 * inset) * ratio) }];
-    });
-    const focus = giveKeyboard ? current(view) : null;
-    giveKeyboard = false;
-    await api.place(panes, focus);
-  }
-
-  async function bring(slug: Slug) {
-    if (status[slug] === "ready" || status[slug] === "opening") return;
-    status[slug] = "opening";
-    try {
-      await api.ensure(slug);
-      status[slug] = "ready";
-    } catch (e) {
-      const text = String(e);
-      status[slug] = text === "missing" ? "missing" : "failed";
-      problem[slug] = text;
+  async function refresh() {
+    noteToday = await readAppToday('note');
+    for (const p of pending) {
+      if (notePending(noteToday, p.id)) p.status = 'pending';
+      else p.status = 'done' as unknown as PendingItem['status'];
     }
-    placeNow();
+    pending = pending.filter((p) => p.status === 'pending' || Date.now() - p.at < 8000);
+    const strip = await syncStrip();
+    if (strip[0]) {
+      const mins = Math.round((Date.now() - strip[0].at) / 60_000);
+      syncLine = `${strip[0].detail} · ${mins} min ago`;
+    }
+    const inbox = await hubInboxList('note');
+    if (inbox.length && pending.some((p) => p.status === 'pending' && Date.now() - p.at > 10_000)) {
+      pending = pending.map((p) => (p.status === 'pending' && Date.now() - p.at > 10_000 ? { ...p, status: 'waiting' } : p));
+    }
   }
 
-  async function findIt(slug: Slug) {
-    try {
-      if (await api.findIt(slug)) {
-        delete status[slug];
-        bring(slug);
+  async function submitQuick() {
+    const r = await sendFromPreview(preview);
+    if (r?.ok) {
+      pending = [...pending, { id: r.id, eid: r.eid, app: 'note', text: quickText, at: Date.now(), status: 'pending' }];
+      quickText = '';
+      quick = false;
+      await refresh();
+    }
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (quick || (e.target as HTMLElement).closest('input, textarea')) {
+      if (e.key === 'Escape') quick = false;
+      if (quick && e.key === 'Tab') {
+        e.preventDefault();
+        targetIx = (targetIx + (e.shiftKey ? TARGETS.length - 1 : 1)) % TARGETS.length;
       }
-    } catch (e) {
-      problem[slug] = String(e);
-      status[slug] = "failed";
+      if (quick && e.key === 'Enter') void submitQuick();
+      return;
+    }
+    const k = e.key.toLowerCase();
+    if (k === 'a') {
+      quick = true;
+      return;
+    }
+    if (k === 't') theme = theme === 'fuwa' ? 'dango' : 'fuwa';
+    if (k === 'd') fullDay = !fullDay;
+    if (k === '?') keysOpen = !keysOpen;
+    if (k === 'n') void launchApp('note');
+    if (k === 'f') void launchApp('focus');
+    if (k === 'p') void launchApp('plan');
+    if (k === 'c') void launchApp('cards');
+    if (k === '/') {
+      quick = true;
+      targetIx = 3;
     }
   }
-
-  function again(slug: Slug) {
-    delete status[slug];
-    bring(slug);
-  }
-
-  async function dev() {
-    try {
-      await api.openDev();
-    } catch (e) {
-      note = String(e);
-      setTimeout(() => (note = ""), 4000);
-    }
-  }
-
-  // Whenever what's showing changes: open what's needed, then place.
-  $effect(() => {
-    void help;
-    const showing = view.panes.slice();
-    // untrack: bring() reads and writes `status`, which must not re-run this (a missing app would retry forever).
-    if (docking) untrack(() => showing.forEach(bring));
-    requestAnimationFrame(() => placeNow());
-  });
 
   onMount(() => {
-    const offs = [api.on<string>("hub-key", key), api.on<string>("hub-click", (slug) => (view = clicked(view, slug)))];
-    api.canDock().then((ok) => (docking = ok));
-    const resized = new ResizeObserver(() => placeNow());
-    if (panesEl) resized.observe(panesEl);
-    // Notice an app that was closed from inside (its window is gone), so its pane offers to open it again.
-    const watch = setInterval(async () => {
-      for (const a of await api.appsState()) if (status[a.slug] === "ready" && !a.docked) status[a.slug] = "closed";
-    }, 3000);
+    document.documentElement.dataset.hubTheme = theme;
+    void refresh();
+    const t = setInterval(() => void refresh(), 2000);
+    window.addEventListener('keydown', onKey);
     return () => {
-      resized.disconnect();
-      clearInterval(watch);
-      offs.forEach((p) => p.then((off) => off()));
+      clearInterval(t);
+      window.removeEventListener('keydown', onKey);
     };
   });
 
-  // Keys the page sees itself (the top bar has the keyboard, or not on Windows). On Windows, keys that go to an app
-  // are caught by the hub before the app (keys.rs) and arrive as "hub-key" instead.
-  function onkeydown(e: KeyboardEvent) {
-    const name = keyName(e);
-    if (name) {
-      e.preventDefault();
-      key(name);
-    } else if (e.key === "Escape" && help) help = false;
-  }
+  $effect(() => {
+    document.documentElement.dataset.hubTheme = theme;
+    document.documentElement.dataset.skin = theme === 'fuwa' ? 'white-bouquet' : 'custom';
+  });
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:head><title>Fuwa Hub</title></svelte:head>
 
-<div class="hub">
+<div class="hub" class:half={half || fullDay} class:fullDay>
   <header>
-    <div class="brand">
-      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"
-        ><g fill="var(--mark)"
-          >{#each [0, 72, 144, 216, 288] as a (a)}<ellipse cx="12" cy="6.4" rx="3.4" ry="4.4" transform="rotate({a} 12 12)" />{/each}</g
-        ><circle cx="12" cy="12" r="2.2" fill="var(--card)" /></svg
-      >
-      <h1>Fuwa</h1>
-    </div>
-
-    <nav aria-label="Apps">
-      {#each APPS as a, i (a.slug)}
-        {@const at = view.panes.indexOf(a.slug)}
-        <button
-          class="tab"
-          class:showing={at >= 0}
-          class:keyed={at === view.active}
-          style="--c: {a.color}; --t: {a.tint}"
-          aria-current={at >= 0 ? "page" : undefined}
-          title="{a.name} · Ctrl {i + 1}"
-          onclick={() => act(open(view, a.slug))}
-        >
-          <img src="/apps/{a.slug}.png" alt="" />{a.name}
-        </button>
-      {/each}
-    </nav>
-
-    <div class="tools">
-      {#if note}<span class="note" role="status">{note}</span>{/if}
-      <button class="split" aria-pressed={split(view)} title="Side by side · Ctrl \" onclick={() => act(toggleSplit(view))}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"
-          ><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M12 5v14" /></svg
-        >
-        Side by side
-      </button>
-      <button class="round" aria-label="Fuwa Dev" title="Fuwa Dev" onclick={dev}><img src="/apps/fuwa-dev.png" alt="" /></button>
-      <button class="round" aria-label="Shortcuts" title="Shortcuts · Ctrl /" onclick={() => (help = true)}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"
-          ><rect x="2.5" y="6" width="19" height="12" rx="2.5" /><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M7.5 14h9" /></svg
-        >
-      </button>
-    </div>
+    <h1>Good morning, Novu · {headerDay}</h1>
+    <button type="button" class="chip" onclick={() => (theme = theme === 'fuwa' ? 'dango' : 'fuwa')}>T {theme === 'fuwa' ? 'Fuwa' : 'Dango'}</button>
   </header>
 
-  <main class="panes" class:two={split(view)} bind:this={panesEl}>
-    {#each view.panes as slug, i (slug)}
-      {@const a = app(slug)}
-      <section class="pane" class:keyed={split(view) && i === view.active} style="--c: {a.color}; --t: {a.tint}" bind:this={paneEls[i]} aria-label={a.name}>
-        <div class="waiting">
-          <img src="/apps/{slug}.png" alt="" />
-          {#if !docking}
-            <p class="sub">Holding the apps only works on Windows.</p>
-          {:else if status[slug] === "missing"}
-            <p>Fuwa {a.name} isn't installed where the hub looks.</p>
-            <button class="btn go" onclick={() => findIt(slug)}>Find it…</button>
-          {:else if status[slug] === "failed"}
-            <p>{problem[slug]}</p>
-            <button class="btn" onclick={() => again(slug)}>Try again</button>
-          {:else if status[slug] === "closed"}
-            <p class="sub">Fuwa {a.name} was closed.</p>
-            <button class="btn go" onclick={() => again(slug)}>Open it</button>
+  <main>
+    <section class="rail" aria-label="Today">
+      <h2>Today</h2>
+      <ul>
+        {#each mergeTimeline(noteToday) as item (item.id)}
+          <li class="note">
+            <span class="dot note"></span>
+            {item.text}
+            {#if pending.some((p) => p.eid === item.id || p.text === item.text)}
+              <span class="pending" title="Pending"></span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      <p class="muted anytime">Anytime · Focus tasks <span class="soon">coming soon</span></p>
+    </section>
+
+    <section class="cards">
+      {#each APPS as app}
+        <article class="card" style:--accent={app.color} style:--tint={app.tint}>
+          <h3>{app.name}</h3>
+          {#if app.hub === 'note'}
+            <p class="big">{noteToday?.wordCount ?? 0} words</p>
+            <p class="snippet">{(noteToday?.lines?.at(-1)?.text ?? '—').slice(0, 80)}</p>
+            <button type="button" onclick={() => launchApp('note')}>Open</button>
           {:else}
-            <p class="sub">Opening Fuwa {a.name}…</p>
+            <p class="soon">Coming soon</p>
           {/if}
-        </div>
-      </section>
-    {/each}
+        </article>
+      {/each}
+    </section>
   </main>
+
+  <footer class="sync">{syncLine}</footer>
+  <footer class="whichkeys">a add · / capture · F P N C apps · T theme · ? keys</footer>
+
+  {#if quick}
+    <div class="quick" role="dialog" aria-label="Quick add">
+      <div class="targets">
+        {#each TARGETS as t, i}
+          <button type="button" class:active={i === targetIx} disabled={!targetEnabled(t)} onclick={() => (targetIx = i)}>{t}{targetHint(t)}</button>
+        {/each}
+      </div>
+      <input bind:value={quickText} placeholder="Type naturally…" />
+      <p class="preview">{previewLabel(preview)}</p>
+    </div>
+  {/if}
+
+  {#if keysOpen}
+    <div class="keysheet" role="dialog"><pre>F P N C open apps · a quick add · / note · D full day · S sync · Esc close</pre><button onclick={() => (keysOpen = false)}>Close</button></div>
+  {/if}
 </div>
 
-{#if help}
-  <div class="scrim" role="presentation" onclick={(e) => e.target === e.currentTarget && (help = false)}>
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="keys-title">
-      <div class="sheet-top">
-        <h2 id="keys-title">Shortcuts</h2>
-        <button class="round" aria-label="Close" onclick={() => (help = false)}>
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.4" /></svg>
-        </button>
-      </div>
-      <dl>
-        <dt>Back to the last app</dt><dd><kbd>Ctrl</kbd><kbd>Tab</kbd></dd>
-        <dt>Next app</dt><dd><kbd>Ctrl</kbd><kbd>PgDn</kbd></dd>
-        <dt>Previous app</dt><dd><kbd>Ctrl</kbd><kbd>PgUp</kbd></dd>
-        <dt>Focus · Note · Plan</dt><dd><kbd>Ctrl</kbd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dd>
-        <dt>Side by side on or off</dt><dd><kbd>Ctrl</kbd><kbd>\</kbd></dd>
-        <dt>Swap sides</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>\</kbd></dd>
-        <dt>This list</dt><dd><kbd>Ctrl</kbd><kbd>/</kbd></dd>
-      </dl>
-    </div>
-  </div>
-{/if}
-
 <style>
-  .hub { height: 100vh; display: flex; flex-direction: column; background: radial-gradient(circle at 50% 0%, #fff 0, rgb(255 255 255 / 0) 45%), radial-gradient(circle at 100% 100%, #e9efec 0, rgb(233 239 236 / 0) 50%), var(--bg); }
-
-  header { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--card); border-bottom: 1px solid var(--rule); }
-  .brand { flex: 1 1 0; display: flex; align-items: center; gap: 8px; }
-  .brand h1 { font-size: 18px; }
-  .tools { flex: 1 1 0; display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
-
-  nav { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--rule); border-radius: 999px; background: var(--bg); }
-  .tab { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 6px; border: 0; border-radius: 999px; background: transparent; font-size: 14px; transition: background .15s, color .15s; }
-  .tab img { width: 28px; height: 28px; border-radius: 999px; background: var(--t); }
-  .tab:hover { background: var(--card); }
-  .tab.showing { background: var(--card); box-shadow: inset 0 0 0 1px var(--c); color: var(--c); }
-  .tab.keyed { font-weight: 700; }
-
-  .split { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--card); color: var(--ink-soft); font-size: 13px; font-weight: 700; margin-right: 4px; }
-  .split[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-  .round { width: 40px; height: 40px; padding: 0; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--ink-soft); display: grid; place-items: center; }
-  .round:hover { background: var(--accent-soft); }
-  .round img { width: 26px; height: 26px; }
-  .note { font-size: 13px; color: var(--ink-soft); margin-right: 6px; }
-
-  .panes { flex: 1; min-height: 0; display: flex; }
-  .panes.two { gap: 8px; padding: 8px; }
-  .pane { flex: 1 1 0; min-width: 0; position: relative; display: grid; place-items: center; }
-  .panes.two .pane { background: var(--card); border: 1px solid var(--rule); border-radius: 4px; }
-  .panes.two .pane.keyed { border-color: var(--c); box-shadow: 0 0 0 2px var(--t); }
-  .waiting { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 16px; }
-  .waiting img { width: 72px; height: 72px; border-radius: 22px; background: var(--t); }
-  .waiting p { margin: 0; max-width: 320px; }
-
-  .scrim { position: fixed; inset: 0; background: rgb(44 43 54 / .25); display: grid; place-items: center; }
-  .sheet { width: min(480px, calc(100vw - 32px)); background: var(--card); border: 1px solid var(--rule); border-radius: 16px; padding: 20px 24px 12px; box-shadow: 0 10px 30px rgb(44 43 54 / .12); }
-  .sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-  .sheet-top h2 { font-size: 20px; }
-  .sheet .round { border-color: var(--rule); }
-  dl { display: grid; grid-template-columns: 1fr auto; margin: 0; }
-  dt, dd { margin: 0; padding: 11px 0; border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 4px; }
-  dt:nth-last-of-type(1), dd:last-of-type { border-bottom: 0; }
-  kbd { min-width: 30px; height: 30px; line-height: 28px; padding: 0 9px; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 8px; background: var(--bg); font-family: var(--body); font-size: 13px; font-weight: 700; text-align: center; }
+  .hub { display: grid; grid-template-rows: auto 1fr auto auto; min-height: 100vh; padding: 16px 24px; gap: 12px; background: var(--bg); color: var(--ink); font-family: var(--font-body); }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  h1 { font-family: var(--font-head); font-size: 1.1rem; font-weight: 500; margin: 0; }
+  .chip { border-radius: 999px; border: 1px solid var(--rule); padding: 6px 14px; background: var(--card); cursor: pointer; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .hub.half main { grid-template-columns: 1fr; }
+  .rail, .cards { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { padding: 8px 0; border-bottom: 1px solid var(--rule); display: flex; gap: 8px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot.note { background: #6b5a9c; }
+  .pending { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: 0.6; margin-left: auto; }
+  .soon { opacity: 0.65; font-size: 0.85em; }
+  .card { border: 1px solid var(--rule); border-radius: calc(var(--radius) - 4px); padding: 12px; background: var(--card-solid, var(--card)); }
+  .card h3 { margin: 0 0 8px; color: var(--accent); font-family: var(--font-head); }
+  .sync, .whichkeys { font-size: 0.85rem; color: var(--soft, var(--ink-soft)); text-align: center; }
+  .quick { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); width: min(720px, 92vw); background: var(--card); padding: 16px; border-radius: var(--radius); box-shadow: var(--shadow); z-index: 20; }
+  .quick input { width: 100%; font: inherit; padding: 10px; border-radius: 12px; border: 1px solid var(--rule); margin-top: 8px; }
+  .targets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .targets button.active { outline: 2px solid var(--accent); }
+  .preview { font-size: 0.9rem; opacity: 0.85; }
+  .keysheet { position: fixed; inset: 0; background: rgba(0,0,0,0.35); display: grid; place-items: center; z-index: 30; }
+  .keysheet pre { background: var(--card); padding: 20px; border-radius: 16px; max-width: 90vw; }
 </style>

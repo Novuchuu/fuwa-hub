@@ -1,30 +1,49 @@
-@import "@fontsource/shippori-mincho/latin-500.css";
-@import "@fontsource/zen-maru-gothic/latin-400.css";
-@import "@fontsource/zen-maru-gothic/latin-700.css";
-/* The Fuwa look (fuwa-style-guide.md): pale paper, sage, soft corners. Fonts are bundled so it looks the same offline. */
+@import "@fuwa/core/look/tokens.css";
+@import "@fuwa/core/look/base.css";
+@import "@fontsource/shippori-mincho/400.css";
+@import "@fontsource/shippori-mincho/500.css";
+@import "@fontsource/zen-maru-gothic/400.css";
+@import "@fontsource/zen-maru-gothic/500.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/fraunces/600.css";
+@import "@fontsource/nunito-sans/400.css";
+@import "@fontsource/nunito-sans/600.css";
 
 :root {
-  color-scheme: light;
-  --bg: #f1f2f5;
-  --card: #fbfbfd;
-  --ink: #2c2b36;
-  --ink-soft: #5f5d6e;
-  --rule: #d9d9e2;
-  --accent: #4c7d67;
-  --accent-ink: #ffffff;
-  --accent-soft: #dcebe3;
-  --mark: #6b5a9c;
-  --display: "Shippori Mincho", "Yu Mincho", Georgia, serif;
-  --body: "Zen Maru Gothic", "Segoe UI", system-ui, sans-serif;
+  --radius: 16px;
+  --shadow: 0 12px 40px rgba(59, 55, 68, 0.12);
+  --font-body: "Zen Maru Gothic", system-ui, sans-serif;
+  --font-head: "Shippori Mincho", Georgia, serif;
 }
+
+html[data-hub-theme="dango"] {
+  --radius: 20px;
+  --font-body: "Nunito Sans", "Zen Maru Gothic", sans-serif;
+  --font-head: "Fraunces", "Shippori Mincho", serif;
+  --bg: #e6ddf7;
+  --ink: #251d52;
+  --accent: #aa22ee;
+  --card: #ffffff;
+  --card-solid: #ffffff;
+  --rule: rgba(37, 29, 82, 0.12);
+  --ink-soft: rgba(37, 29, 82, 0.72);
+  --accent-soft: #f5c2e7;
+}
+
+html[data-hub-theme="dango"][data-skin="custom"] {
+  background: linear-gradient(160deg, #e6ddf7 0%, #f8f4ff 45%, #eadbff 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-hub-theme="dango"] {
+    --bg: #251d52;
+    --ink: #cdd6f4;
+    --accent: #cba6f7;
+    --card: rgba(255, 255, 255, 0.06);
+    --card-solid: rgba(255, 255, 255, 0.08);
+    --accent-soft: #f5c2e7;
+  }
+}
+
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; }
-body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.55; }
-button { font: inherit; color: inherit; cursor: pointer; }
-:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
-h1, h2 { font-family: var(--display); font-weight: 500; letter-spacing: .03em; margin: 0; }
-.btn { height: 40px; padding: 0 18px; border: 1px solid var(--rule); border-radius: 999px; background: var(--card); font-weight: 700; }
-.btn:hover { background: var(--accent-soft); }
-.btn.go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.sub { color: var(--ink-soft); }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+body { margin: 0; min-height: 100vh; background: var(--bg); }
