@@ -5,6 +5,7 @@ use std::process::Command;
 use tauri::Manager;
 
 mod apps;
+mod sync_run;
 
 const INFO: fuwa_core::AppInfo = fuwa_core::AppInfo {
     scheme: "fuwa-hub",
@@ -39,14 +40,30 @@ fn hub_inbox_list(app: String) -> Result<Vec<fuwa_core::hub::InboxFile>, String>
 }
 
 #[tauri::command]
-fn launch_app(app: tauri::AppHandle, hub: String) -> Result<(), String> {
+fn launch_app(app: tauri::AppHandle, hub: String, study: Option<bool>) -> Result<(), String> {
     let a = apps::by_hub(&hub).ok_or_else(|| "unknown app".to_string())?;
     let chosen = apps::read_chosen(&paths_file(&app));
     let exe = apps::find_program(a, &chosen).ok_or_else(|| format!("{} not installed", a.name))?;
-    Command::new(&exe)
-        .spawn()
+    let mut cmd = Command::new(&exe);
+    if study == Some(true) && hub == "cards" {
+        cmd.arg("--fuwa-study");
+    }
+    cmd.spawn()
         .map_err(|e| format!("couldn't start {}: {e}", a.name))?;
     Ok(())
+}
+
+#[derive(serde::Serialize)]
+struct SyncSuiteResult {
+    ran: usize,
+    notes: Vec<SyncNote>,
+}
+
+#[tauri::command]
+fn sync_suite(app: tauri::AppHandle) -> SyncSuiteResult {
+    let ran = sync_run::run_suite_sync(&paths_file(&app));
+    let notes = sync_strip();
+    SyncSuiteResult { ran, notes }
 }
 
 #[derive(serde::Serialize)]
@@ -128,7 +145,14 @@ fn run_inner() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![hub_write_command, hub_read_today, hub_inbox_list, launch_app, sync_strip])
+        .invoke_handler(tauri::generate_handler![
+            hub_write_command,
+            hub_read_today,
+            hub_inbox_list,
+            launch_app,
+            sync_strip,
+            sync_suite
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
