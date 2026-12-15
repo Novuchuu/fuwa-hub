@@ -60,3 +60,13 @@ jobs:
       - name: Desktop build
         working-directory: app
         run: npm run tauri build -- --ci --no-bundle
+
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: DeterminateSystems/nix-installer-action@v19
+
+      - name: Nix build (no fuwa-core npm pre-step)
+        run: nix build .#default -L

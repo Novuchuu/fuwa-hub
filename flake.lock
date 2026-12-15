@@ -1,7 +1,9 @@
 {
   "nodes": {
     "flake-utils": {
-      "inputs": { "systems": "systems" },
+      "inputs": {
+        "systems": "systems"
+      },
       "locked": {
         "lastModified": 1794427683,
         "narHash": "sha256-o7ey9gEilsxaifqJWnBDlYSKbNWYQYtKwDyXeZU2kaU=",
@@ -10,19 +12,30 @@
         "rev": "cd489559845d81f673a12885576016c65cbe9363",
         "type": "github"
       },
-      "original": { "owner": "numtide", "repo": "flake-utils", "type": "github" }
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
     },
     "fuwa-core": {
-      "inputs": { "flake-utils": "flake-utils", "nixpkgs": "nixpkgs" },
+      "inputs": {
+        "flake-utils": "flake-utils",
+        "nixpkgs": "nixpkgs"
+      },
       "locked": {
-        "lastModified": 1797367788979,
-        "narHash": "sha256-+ZtgsFJpKQQ+klKW5T3bnIAu9H5eJ1QMW3Yc1lCQwYY=",
+        "lastModified": 1797368557,
+        "narHash": "sha256-X7B3gkdGQs6l8HpMicYxB2Wziv7/IM/BzaOsK6MZP/c=",
         "owner": "Novuchuu",
         "repo": "fuwa-core",
         "rev": "62780cb9e09e0d86ac4dcce2c9142479b15475ea",
         "type": "github"
       },
-      "original": { "owner": "Novuchuu", "repo": "fuwa-core", "type": "github" }
+      "original": {
+        "owner": "Novuchuu",
+        "repo": "fuwa-core",
+        "type": "github"
+      }
     },
     "nixpkgs": {
       "locked": {
@@ -33,7 +46,12 @@
         "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
         "type": "github"
       },
-      "original": { "owner": "NixOS", "ref": "nixos-unstable", "repo": "nixpkgs", "type": "github" }
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
     },
     "nixpkgs_2": {
       "locked": {
@@ -44,10 +62,18 @@
         "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
         "type": "github"
       },
-      "original": { "owner": "NixOS", "ref": "nixos-unstable", "repo": "nixpkgs", "type": "github" }
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
     },
     "root": {
-      "inputs": { "fuwa-core": "fuwa-core", "nixpkgs": "nixpkgs_2" }
+      "inputs": {
+        "fuwa-core": "fuwa-core",
+        "nixpkgs": "nixpkgs_2"
+      }
     },
     "systems": {
       "locked": {
@@ -58,7 +84,11 @@
         "rev": "d36eeed142f88b5a636f2e3856a53c61654cf29b",
         "type": "github"
       },
-      "original": { "owner": "nix-systems", "repo": "default", "type": "github" }
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
     }
   },
   "root": "root",
