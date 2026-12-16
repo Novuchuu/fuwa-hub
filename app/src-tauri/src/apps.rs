@@ -102,9 +102,92 @@ fn path_in_path(app: &LaunchApp) -> Option<PathBuf> {
 
 pub type HashMapOverride = std::collections::HashMap<String, PathBuf>;
 
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct PathsFile {
+    #[serde(default)]
+    pub apps: HashMapOverride,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub away_folder: Option<String>,
+}
+
+pub fn load_paths(file: &Path) -> PathsFile {
+    let Ok(bytes) = std::fs::read(file) else {
+        return PathsFile::default();
+    };
+    if let Ok(store) = serde_json::from_slice::<PathsFile>(&bytes) {
+        return store;
+    }
+    if let Ok(legacy) = serde_json::from_slice::<HashMapOverride>(&bytes) {
+        return PathsFile {
+            apps: legacy,
+            away_folder: None,
+        };
+    }
+    PathsFile::default()
+}
+
+pub fn write_paths(file: &Path, store: &PathsFile) -> Result<(), String> {
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let tmp = file.with_extension("json.tmp");
+    let text = serde_json::to_string_pretty(store).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, text.as_bytes()).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, file).map_err(|e| e.to_string())
+}
+
 pub fn read_chosen(file: &Path) -> HashMapOverride {
-    std::fs::read(file)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<HashMapOverride>(&b).ok())
-        .unwrap_or_default()
+    load_paths(file).apps
+}
+
+fn data_home() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        return std::env::var_os("APPDATA").map(PathBuf::from);
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if let Some(x) = std::env::var_os("XDG_DATA_HOME") {
+            if !x.is_empty() {
+                return Some(PathBuf::from(x));
+            }
+        }
+        return std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share"));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return std::env::var_os("HOME")
+            .map(|h| PathBuf::from(h).join("Library/Application Support"));
+    }
+}
+
+pub fn app_data_for_slug(slug: &str) -> Option<PathBuf> {
+    let data_home = data_home()?;
+    let id = match slug {
+        "fuwa-focus" => "app.fuwafocus",
+        "fuwa-plan" => "com.novuchuu.fuwaplan",
+        "fuwa-note" => "app.fuwanote",
+        "fuwa-cards" => "app.fuwacards",
+        _ => return None,
+    };
+    let path = data_home.join(id);
+    if path.is_dir() { Some(path) } else { None }
+}
+
+pub fn sync_dir_for_slug(slug: &str) -> Option<PathBuf> {
+    app_data_for_slug(slug).map(|d| d.join("sync"))
+}
+
+pub fn ensure_sync_dir(slug: &str) -> Result<PathBuf, String> {
+    let data_home = data_home().ok_or("Home folder unknown.")?;
+    let id = match slug {
+        "fuwa-focus" => "app.fuwafocus",
+        "fuwa-plan" => "com.novuchuu.fuwaplan",
+        "fuwa-note" => "app.fuwanote",
+        "fuwa-cards" => "app.fuwacards",
+        _ => return Err("unknown app".into()),
+    };
+    let sync = data_home.join(id).join("sync");
+    std::fs::create_dir_all(&sync).map_err(|e| e.to_string())?;
+    Ok(sync)
 }

@@ -96,38 +96,48 @@ fn sync_strip() -> Vec<SyncNote> {
     out
 }
 
-fn data_home() -> Option<PathBuf> {
-    #[cfg(windows)]
-    {
-        return std::env::var_os("APPDATA").map(PathBuf::from);
+fn app_data_for_slug(slug: &str) -> Option<PathBuf> {
+    apps::app_data_for_slug(slug)
+}
+
+#[derive(serde::Serialize)]
+struct SuiteAwayState {
+    path: String,
+    on: bool,
+}
+
+#[tauri::command]
+fn get_suite_away_folder(app: tauri::AppHandle) -> SuiteAwayState {
+    let store = apps::load_paths(&paths_file(&app));
+    if let Some(path) = store.away_folder.filter(|p| !p.trim().is_empty()) {
+        return SuiteAwayState {
+            path: path.clone(),
+            on: true,
+        };
     }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        if let Some(x) = std::env::var_os("XDG_DATA_HOME") {
-            if !x.is_empty() {
-                return Some(PathBuf::from(x));
-            }
-        }
-        return std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share"));
-    }
-    #[cfg(target_os = "macos")]
-    {
-        return std::env::var_os("HOME")
-            .map(|h| PathBuf::from(h).join("Library/Application Support"));
+    SuiteAwayState {
+        path: String::new(),
+        on: false,
     }
 }
 
-fn app_data_for_slug(slug: &str) -> Option<PathBuf> {
-    let data_home = data_home()?;
-    let id = match slug {
-        "fuwa-focus" => "app.fuwafocus",
-        "fuwa-plan" => "com.novuchuu.fuwaplan",
-        "fuwa-note" => "app.fuwanote",
-        "fuwa-cards" => "app.fuwacards",
-        _ => return None,
-    };
-    let path = data_home.join(id);
-    if path.is_dir() { Some(path) } else { None }
+/// Set the shared Fuwa root for Focus, Plan, Note and Cards (each app uses its own subfolder).
+#[tauri::command]
+fn set_suite_away_folder(app: tauri::AppHandle, path: Option<String>) -> Result<(), String> {
+    let path_file = paths_file(&app);
+    let mut store = apps::load_paths(&path_file);
+    store.away_folder = path
+        .as_ref()
+        .map(|p| p.trim())
+        .filter(|p| !p.is_empty())
+        .map(|p| p.to_string());
+    apps::write_paths(&path_file, &store)?;
+    let pick = store.away_folder.as_deref();
+    for spec in apps::LAUNCH_APPS {
+        let sync_dir = apps::ensure_sync_dir(spec.slug)?;
+        fuwa_core::away::set_folder(&sync_dir, pick)?;
+    }
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -138,6 +148,7 @@ pub fn run() {
 fn run_inner() {
     fuwa_core::configure(INFO);
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             #[cfg(target_os = "linux")]
             if let Some(w) = app.get_webview_window("main") {
@@ -151,7 +162,9 @@ fn run_inner() {
             hub_inbox_list,
             launch_app,
             sync_strip,
-            sync_suite
+            sync_suite,
+            get_suite_away_folder,
+            set_suite_away_folder
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
