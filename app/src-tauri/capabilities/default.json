@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "The hub window may use Tauri core defaults (events included) and the hub's own commands. Add a permission here only when a feature needs it.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "dialog:default"]
 }

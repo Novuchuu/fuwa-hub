@@ -59,6 +59,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
   buildInputs = lib.filter (drv: drv != wrapGAppsHook3) linuxDeps;
 
   tauriBundleType = "deb";
+
+  preBuild = ''
+    chmod u+w fuwa-core
+    ln -sfn "$(pwd)/fuwa-hub/app/node_modules" "$(pwd)/fuwa-core/node_modules"
+  '';
+
   doCheck = false;
 
   meta = {

@@ -7,7 +7,7 @@
   import { parseQuickAdd, previewLabel } from '$lib/quickadd';
   import { sendFromPreview, targetApp, targetHint, type PendingItem } from '$lib/commands';
   import { writeHubCommand } from '@fuwa/core/hub';
-  import { launchApp, runSuiteSync, syncStrip } from '$lib/native';
+  import { launchApp, runSuiteSync, syncStrip, getSuiteAwayFolder, setSuiteAwayFolder, pickFuwaRootFolder } from '$lib/native';
   import { weekdayShort, monthShort, dateNum, today } from '@fuwa/core/dates';
   import { peekUndo, pushUndo, runUndo, cmdUndo, setUndoHook } from '$lib/undo';
   import { reconcilePending, dropPendingId, pendingForItem } from '$lib/pending';
@@ -50,6 +50,9 @@
   let waiting = $state<Record<QuickApp, boolean>>({ focus: false, plan: false, note: false, cards: false });
   let todayRaw = $state<Partial<Record<QuickApp, TodayFile | null>>>({});
   let syncBusy = $state(false);
+  let awayPath = $state('');
+  let awayOn = $state(false);
+  let awayNote = $state('');
 
   type NoteToday = import('$lib/timeline').NoteToday;
 
@@ -102,6 +105,53 @@
     waiting = await waitingByApp();
     const strip = await syncStrip();
     syncLine = formatSyncLine(strip, 0);
+    const away = await getSuiteAwayFolder();
+    awayOn = away.on;
+    if (away.path) awayPath = away.path;
+  }
+
+  async function chooseAwayRoot() {
+    awayNote = '';
+    const picked = await pickFuwaRootFolder();
+    if (!picked) {
+      awayNote = 'No folder chosen.';
+      return;
+    }
+    try {
+      awayPath = picked;
+      await setSuiteAwayFolder(picked);
+      awayOn = true;
+      awayNote =
+        'Saved for Focus, Plan, Note and Cards. Each app keeps its locked files in its own subfolder under this Fuwa folder.';
+    } catch (e) {
+      awayNote = (e as Error).message || "Couldn't use that folder.";
+    }
+  }
+
+  async function commitAwayPath() {
+    awayNote = '';
+    const trimmed = awayPath.trim();
+    if (!trimmed) {
+      awayNote = 'Choose a folder first, such as your Google Drive Fuwa folder.';
+      return;
+    }
+    try {
+      await setSuiteAwayFolder(trimmed);
+      awayOn = true;
+      awayNote = 'Saved for all hosted Fuwa apps.';
+    } catch (e) {
+      awayNote = (e as Error).message || "Couldn't use that folder.";
+    }
+  }
+
+  async function clearAwayRoot() {
+    try {
+      await setSuiteAwayFolder(null);
+      awayOn = false;
+      awayNote = '';
+    } catch (e) {
+      awayNote = (e as Error).message || "Couldn't turn it off.";
+    }
   }
 
   function trackPending(r: { id: string; eid: string }, app: QuickApp, text: string) {
@@ -391,6 +441,22 @@
     </div>
   {/if}
 
+  <section class="away-set" aria-label="Sync away folder">
+    <p class="away-lead">
+      <b>Sync away folder (optional)</b> — Optional, off by default. Fuwa locks each app&apos;s data with its sync key, then
+      saves only the locked files in a folder you choose. Pick your Fuwa folder once here; Focus, Plan, Note and Cards each
+      use their own subfolder. If that is a Google Drive folder, Drive copies those locked files to your other devices. Fuwa
+      itself never goes online.
+    </p>
+    <div class="away-row">
+      <input class="away-input" type="text" placeholder="Path to your Fuwa folder" aria-label="Fuwa folder path" bind:value={awayPath} />
+      <button type="button" onclick={commitAwayPath}>Use path</button>
+      <button type="button" onclick={chooseAwayRoot}>Choose folder…</button>
+      {#if awayOn}<button type="button" onclick={clearAwayRoot}>Turn off</button>{/if}
+    </div>
+    {#if awayNote}<p class="away-note">{awayNote}</p>{/if}
+  </section>
+
   <footer class="sync">{syncBusy ? 'Syncing…' : syncLine}</footer>
   <footer class="whichkeys">F P N C · a · + · e · x · u · Space · / · Tab groups · Shift+T tone · S sync · R review · ? keys</footer>
 
@@ -417,7 +483,12 @@
 </div>
 
 <style>
-  .hub { display: grid; grid-template-rows: auto auto 1fr auto auto; min-height: 100vh; padding: 16px 24px; gap: 10px; }
+  .hub { display: grid; grid-template-rows: auto auto 1fr auto auto auto; min-height: 100vh; padding: 16px 24px; gap: 10px; }
+  .away-set { font-size: 0.85rem; color: var(--ink-soft, var(--soft)); border-top: 1px solid var(--rule); padding-top: 10px; }
+  .away-lead { margin: 0 0 8px; line-height: 1.45; }
+  .away-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .away-input { flex: 1; min-width: 200px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--rule); background: var(--card); font: inherit; }
+  .away-note { margin: 6px 0 0; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
   h1 { font-family: var(--font-head); font-size: 1.1rem; margin: 0; }
   .header-chips { display: flex; gap: 8px; }
