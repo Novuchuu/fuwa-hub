@@ -42,102 +42,69 @@ fn hub_inbox_list(app: String) -> Result<Vec<fuwa_core::hub::InboxFile>, String>
 #[tauri::command]
 fn launch_app(app: tauri::AppHandle, hub: String, study: Option<bool>) -> Result<(), String> {
     let a = apps::by_hub(&hub).ok_or_else(|| "unknown app".to_string())?;
-    let chosen = apps::read_chosen(&paths_file(&app));
+    let chosen = apps::load_paths(&paths_file(&app))?.apps;
     let exe = apps::find_program(a, &chosen).ok_or_else(|| format!("{} not installed", a.name))?;
     let mut cmd = Command::new(&exe);
     if study == Some(true) && hub == "cards" {
         cmd.arg("--fuwa-study");
     }
-    cmd.spawn()
-        .map_err(|e| format!("couldn't start {}: {e}", a.name))?;
+    cmd.spawn().map_err(|e| format!("couldn't start {}: {e}", a.name))?;
     Ok(())
 }
 
 #[derive(serde::Serialize)]
 struct SyncSuiteResult {
     ran: usize,
+    failed: usize,
     notes: Vec<SyncNote>,
 }
 
-#[tauri::command]
-fn sync_suite(app: tauri::AppHandle) -> SyncSuiteResult {
-    let ran = sync_run::run_suite_sync(&paths_file(&app));
-    let notes = sync_strip();
-    SyncSuiteResult { ran, notes }
+#[tauri::command(async)]
+fn sync_suite(app: tauri::AppHandle) -> Result<SyncSuiteResult, String> {
+    let (ran, failed) = sync_run::run_suite_sync(&paths_file(&app))?;
+    Ok(SyncSuiteResult {
+        ran,
+        failed,
+        notes: sync_strip(),
+    })
 }
 
 #[derive(serde::Serialize)]
 struct SyncNote {
     detail: String,
-    at: i64,
+    at: u64,
 }
 
-/// Latest sync note from each app's private data folder (local only).
 #[tauri::command]
 fn sync_strip() -> Vec<SyncNote> {
-    let mut out = Vec::new();
-    for spec in apps::LAUNCH_APPS {
-        if let Some(dir) = app_data_for_slug(spec.slug) {
-            let hist = dir.join("sync").join("history.json");
-            if let Ok(text) = std::fs::read_to_string(hist) {
-                if let Ok(list) = serde_json::from_str::<Vec<serde_json::Value>>(&text) {
-                    if let Some(last) = list.last() {
-                        let detail = last.get("detail").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                        let at = last.get("at").and_then(|v| v.as_i64()).unwrap_or(0);
-                        if !detail.is_empty() {
-                            out.push(SyncNote { detail: format!("{} · {detail}", spec.name), at });
-                        }
-                    }
-                }
-            }
-        }
-    }
-    out.sort_by_key(|n| std::cmp::Reverse(n.at));
-    out
-}
-
-fn app_data_for_slug(slug: &str) -> Option<PathBuf> {
-    apps::app_data_for_slug(slug)
-}
-
-#[derive(serde::Serialize)]
-struct SuiteAwayState {
-    path: String,
-    on: bool,
+    let mut notes: Vec<_> = apps::LAUNCH_APPS
+        .iter()
+        .filter_map(|app| {
+            let dir = apps::sync_dir_for_slug(app.slug)?;
+            let last = fuwa_core::syncd::read_history(&dir).pop()?;
+            Some(SyncNote {
+                detail: format!("{} · {}", app.name, last.detail),
+                at: last.at,
+            })
+        })
+        .collect();
+    notes.sort_by_key(|n| std::cmp::Reverse(n.at));
+    notes
 }
 
 #[tauri::command]
-fn get_suite_away_folder(app: tauri::AppHandle) -> SuiteAwayState {
-    let store = apps::load_paths(&paths_file(&app));
-    if let Some(path) = store.away_folder.filter(|p| !p.trim().is_empty()) {
-        return SuiteAwayState {
-            path: path.clone(),
-            on: true,
-        };
-    }
-    SuiteAwayState {
-        path: String::new(),
-        on: false,
-    }
+fn get_suite_away_folder(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    Ok(apps::load_paths(&paths_file(&app))?.away_folder)
 }
 
-/// Set the shared Fuwa root for Focus, Plan, Note and Cards (each app uses its own subfolder).
 #[tauri::command]
 fn set_suite_away_folder(app: tauri::AppHandle, path: Option<String>) -> Result<(), String> {
-    let path_file = paths_file(&app);
-    let mut store = apps::load_paths(&path_file);
-    store.away_folder = path
-        .as_ref()
-        .map(|p| p.trim())
-        .filter(|p| !p.is_empty())
-        .map(|p| p.to_string());
-    apps::write_paths(&path_file, &store)?;
-    let pick = store.away_folder.as_deref();
-    for spec in apps::LAUNCH_APPS {
-        let sync_dir = apps::ensure_sync_dir(spec.slug)?;
-        fuwa_core::away::set_folder(&sync_dir, pick)?;
-    }
-    Ok(())
+    let dirs = apps::LAUNCH_APPS
+        .iter()
+        .map(|app| apps::sync_dir_for_slug(app.slug))
+        .collect::<Option<Vec<_>>>()
+        .ok_or("Home folder unknown.")?;
+    apps::save_folder(&paths_file(&app), &dirs, path.as_deref())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

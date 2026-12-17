@@ -41,63 +41,29 @@ pub fn by_hub(hub: &str) -> Option<&'static LaunchApp> {
     LAUNCH_APPS.iter().find(|a| a.hub == hub)
 }
 
-fn local_app_data() -> Option<PathBuf> {
-    #[cfg(windows)]
-    {
-        return std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-    }
-    #[cfg(not(windows))]
-    {
-        if let Some(x) = std::env::var_os("XDG_DATA_HOME") {
-            if !x.is_empty() {
-                return Some(PathBuf::from(x).join("..").join("share"));
-            }
-        }
-        return std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share"));
-    }
+fn installed_in(dir: &Path, app: &LaunchApp) -> Option<PathBuf> {
+    app.bins
+        .iter()
+        .map(|bin| dir.join(format!("{bin}{}", std::env::consts::EXE_SUFFIX)))
+        .find(|p| p.is_file())
 }
 
 pub fn find_program(app: &LaunchApp, chosen: &HashMapOverride) -> Option<PathBuf> {
-    if let Some(p) = chosen.get(app.slug).filter(|p| p.is_file()) {
-        return Some(p.clone());
+    if let Some(path) = chosen.get(app.slug) {
+        return (path.is_absolute() && path.is_file()).then(|| path.clone());
     }
-    if let Some(path) = path_in_path(app) {
-        return Some(path);
-    }
-    let local = local_app_data()?;
-    for bin in app.bins {
-        #[cfg(windows)]
-        {
-            let dir = local.join(app.name);
-            for stem in [*bin, app.slug] {
-                let exe = dir.join(format!("{stem}.exe"));
-                if exe.is_file() {
-                    return Some(exe);
-                }
-            }
-        }
-        #[cfg(not(windows))]
-        {
-            let exe = local.join(bin);
-            if exe.is_file() {
+    if let Some(path) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path).filter(|d| d.is_absolute()) {
+            if let Some(exe) = installed_in(&dir, app) {
                 return Some(exe);
             }
         }
     }
-    None
-}
-
-fn path_in_path(app: &LaunchApp) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    for dir in std::env::split_paths(&path) {
-        for bin in app.bins {
-            let candidate = dir.join(bin);
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-    None
+    #[cfg(windows)]
+    let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(app.name);
+    #[cfg(not(windows))]
+    let dir = PathBuf::from(std::env::var_os("HOME")?).join(".local/bin");
+    installed_in(&dir, app)
 }
 
 pub type HashMapOverride = std::collections::HashMap<String, PathBuf>;
@@ -110,20 +76,19 @@ pub struct PathsFile {
     pub away_folder: Option<String>,
 }
 
-pub fn load_paths(file: &Path) -> PathsFile {
-    let Ok(bytes) = std::fs::read(file) else {
-        return PathsFile::default();
+pub fn load_paths(file: &Path) -> Result<PathsFile, String> {
+    let bytes = match std::fs::read(file) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(PathsFile::default()),
+        Err(e) => return Err(e.to_string()),
     };
-    if let Ok(store) = serde_json::from_slice::<PathsFile>(&bytes) {
-        return store;
+    let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    if value.get("apps").is_some() || value.get("away_folder").is_some() {
+        serde_json::from_value(value).map_err(|e| e.to_string())
+    } else {
+        let apps = serde_json::from_value(value).map_err(|e| e.to_string())?;
+        Ok(PathsFile { apps, away_folder: None })
     }
-    if let Ok(legacy) = serde_json::from_slice::<HashMapOverride>(&bytes) {
-        return PathsFile {
-            apps: legacy,
-            away_folder: None,
-        };
-    }
-    PathsFile::default()
 }
 
 pub fn write_paths(file: &Path, store: &PathsFile) -> Result<(), String> {
@@ -134,10 +99,6 @@ pub fn write_paths(file: &Path, store: &PathsFile) -> Result<(), String> {
     let text = serde_json::to_string_pretty(store).map_err(|e| e.to_string())?;
     std::fs::write(&tmp, text.as_bytes()).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, file).map_err(|e| e.to_string())
-}
-
-pub fn read_chosen(file: &Path) -> HashMapOverride {
-    load_paths(file).apps
 }
 
 fn data_home() -> Option<PathBuf> {
@@ -156,13 +117,11 @@ fn data_home() -> Option<PathBuf> {
     }
     #[cfg(target_os = "macos")]
     {
-        return std::env::var_os("HOME")
-            .map(|h| PathBuf::from(h).join("Library/Application Support"));
+        return std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"));
     }
 }
 
-pub fn app_data_for_slug(slug: &str) -> Option<PathBuf> {
-    let data_home = data_home()?;
+pub fn sync_dir_for_slug(slug: &str) -> Option<PathBuf> {
     let id = match slug {
         "fuwa-focus" => "app.fuwafocus",
         "fuwa-plan" => "com.novuchuu.fuwaplan",
@@ -170,24 +129,66 @@ pub fn app_data_for_slug(slug: &str) -> Option<PathBuf> {
         "fuwa-cards" => "app.fuwacards",
         _ => return None,
     };
-    let path = data_home.join(id);
-    if path.is_dir() { Some(path) } else { None }
+    Some(data_home()?.join(id).join("sync"))
 }
 
-pub fn sync_dir_for_slug(slug: &str) -> Option<PathBuf> {
-    app_data_for_slug(slug).map(|d| d.join("sync"))
+pub fn save_folder(file: &Path, dirs: &[PathBuf], path: Option<&str>) -> Result<(), String> {
+    let mut store = load_paths(file)?;
+    let pick = path.map(str::trim);
+    if pick.is_some_and(|p| !Path::new(p).is_absolute() || !Path::new(p).is_dir()) {
+        return Err("Choose an existing folder on this device.".into());
+    }
+    store.away_folder = pick.map(str::to_owned);
+    let mut previous = Vec::new();
+    let result = (|| {
+        for dir in dirs {
+            previous.push((dir, fuwa_core::away::folder(dir)));
+            fuwa_core::away::set_folder(dir, pick)?;
+            if fuwa_core::away::folder(dir).as_deref() != pick.map(Path::new) {
+                return Err("Could not update the away folder for every app.".into());
+            }
+        }
+        write_paths(file, &store)
+    })();
+    if let Err(error) = result {
+        let mut restored = true;
+        for (dir, old) in previous.into_iter().rev() {
+            restored &= fuwa_core::away::set_folder(dir, old.as_deref().and_then(Path::to_str)).is_ok();
+        }
+        if !restored {
+            return Err(format!(
+                "{error} Check the away folder in each app. Some settings could not be restored."
+            ));
+        }
+        return Err(error);
+    }
+    Ok(())
 }
 
-pub fn ensure_sync_dir(slug: &str) -> Result<PathBuf, String> {
-    let data_home = data_home().ok_or("Home folder unknown.")?;
-    let id = match slug {
-        "fuwa-focus" => "app.fuwafocus",
-        "fuwa-plan" => "com.novuchuu.fuwaplan",
-        "fuwa-note" => "app.fuwanote",
-        "fuwa-cards" => "app.fuwacards",
-        _ => return Err("unknown app".into()),
-    };
-    let sync = data_home.join(id).join("sync");
-    std::fs::create_dir_all(&sync).map_err(|e| e.to_string())?;
-    Ok(sync)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folder_changes_preserve_legacy_paths_and_rollback_on_failure() {
+        let root = std::env::temp_dir().join(format!("hub-test-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let file = root.join("paths.json");
+        let sync = root.join("sync");
+        let target = root.join("target");
+        std::fs::create_dir(&target).unwrap();
+        std::fs::write(&file, r#"{"fuwa-note":"/custom/note"}"#).unwrap();
+        save_folder(&file, std::slice::from_ref(&sync), root.to_str()).unwrap();
+        assert_eq!(load_paths(&file).unwrap().apps["fuwa-note"], Path::new("/custom/note"));
+        assert!(save_folder(&file, &[sync.clone(), file.clone()], target.to_str()).is_err());
+        assert_eq!(fuwa_core::away::folder(&sync).as_ref(), Some(&root));
+        assert_eq!(load_paths(&file).unwrap().away_folder.as_deref(), root.to_str());
+        assert!(save_folder(&file, &[], Some("relative")).is_err());
+        save_folder(&file, std::slice::from_ref(&sync), None).unwrap();
+        assert!(fuwa_core::away::folder(&sync).is_none());
+        std::fs::write(&file, "{").unwrap();
+        assert!(save_folder(&file, &[], None).is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{");
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

@@ -1,43 +1,20 @@
 # Fuwa Hub
 
-Fuwa Focus, Fuwa Note and Fuwa Plan in one window on the PC. Just for my own PC: not meant for release.
+A personal desktop dashboard for Fuwa Focus, Plan, Note and Cards on Linux and Windows. Open each app once to populate its daily summary. Each app keeps its own data and handles its own sync.
 
-The hub is only a container. It opens the installed apps (or finds them if they're already open) and holds their
-real windows inside its own. The apps don't change at all: each one keeps its own data, sync, ports and updates.
+## Using the dashboard
 
-## Using it
+- Click an app tile to launch it. **Today** combines scheduled items, habits, the current session, card reviews and recent note previews. **Anytime** lists open Focus tasks.
+- **Quick add** queues a task, habit, event, note or card on this computer. An event like `Class Fri 2-4pm` shows a date and time preview. For a card, select a deck and enter both sides.
+- **Waiting for** means an app has changes to process. Open the app and check that Hub commands are enabled. Review notes in Note to see their full text.
+- **Sync** runs the installed apps’ background checks. Each app respects its background sync setting. The footer shows the latest recorded sync message when available.
+- **Away folder** optionally configures the same root folder for all four apps. Each keeps its encrypted files in a separate subfolder. To copy them to another device, use a folder already synced by your file provider.
+- Press **?** for shortcuts. Press **T** to switch between Fuwa and Dango, or **Shift+T** to change the light, dark or automatic setting.
 
-- The tabs at the top switch apps. **Side by side** shows two at once; the side with the coloured outline has the
-  keyboard (click a side to give it the keyboard).
-- Closing the hub never closes an app: each gets its own window back, minimized.
-- If an app isn't installed where the hub looks (`%LOCALAPPDATA%\<app name>\`), its pane offers **Find it…** to
-  pick its `.exe` once. The choice is kept in `paths.json` in the hub's data folder.
+## Install and develop
 
-| Shortcut | What it does |
-| --- | --- |
-| Ctrl+Tab | Back to the last app (side by side: the other side) |
-| Ctrl+PgDn / Ctrl+PgUp | Next / previous app |
-| Ctrl+1 / 2 / 3 | Focus / Note / Plan |
-| Ctrl+\ | Side by side on or off |
-| Ctrl+Shift+\ | Swap the sides |
-| Ctrl+/ | The list of shortcuts |
+Keep `fuwa-core` beside `fuwa-hub`. On Windows, use **Install Fuwa Hub.bat** or **Update desktop app.bat** with Node.js and Rust installed. On x86-64 Linux with flakes enabled, run `nix run .` in this repository.
 
-The shortcuts only work while the hub is the window in front, so Ctrl+Tab still works normally in other programs.
+For development, run `npm ci` in `../fuwa-core` and in `app`. From `app`, use `npm run tauri dev` for desktop features or `npm run dev` for a browser preview. Run `npm run verify` for frontend checks and `cargo test` in `app/src-tauri` for native tests.
 
-## Install
-
-Double-click **`Install Fuwa Hub.bat`**. The same small window as the Fuwa apps' updater builds the hub, installs it
-and opens it. Run it (or **`Update desktop app.bat`**) again after changing the code. It needs Node.js and Rust,
-like the Fuwa apps. Fuwa Dev can also do **Update this PC** for it, thanks to `fuwa-app.json`.
-
-## How it works
-
-| Piece | What it does |
-| --- | --- |
-| `app/src/routes/+page.svelte` | The window: top bar, panes, the shortcuts list. The panes are placeholders: each app's window is laid exactly over its pane. |
-| `app/src/lib/hub.ts` | Which apps are showing and what each shortcut does to that (tested in `src/tests/hub.test.ts`). |
-| `app/src-tauri/src/dock.rs` | Windows only. Finds an app's window by its program's path and adopts it as a child window with `SetParent`; watches the keyboard and mouse for the shortcuts and for clicks on a side. |
-| `app/src-tauri/src/apps.rs` | Where each app is installed, and `paths.json`. |
-| `app/src-tauri/src/keys.rs` | Which key presses are the hub's. |
-
-Checks: `npm run verify` in `app` (type check, tests, build).
+Hub looks for executables on PATH, then in `~/.local/bin` on Linux or the app’s folder under `%LOCALAPPDATA%` on Windows. Custom absolute paths in the Hub data folder’s `paths.json` take precedence. Use the `apps` object with keys such as `fuwa-focus` and `fuwa-cards`.

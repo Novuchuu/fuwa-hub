@@ -1,66 +1,28 @@
 import { invoke } from '@tauri-apps/api/core';
-import { hubReadToday, hubWriteCommand, inApp } from '@fuwa/core/native';
+import { inApp } from '@fuwa/core/native';
+import type { QuickApp } from './apps';
 
-export { inApp, hubReadToday, hubWriteCommand };
+export { inApp };
 
-export type LaunchOpts = { study?: boolean };
+export type SyncNote = { detail: string; at: number };
+type SyncResult = { ran: number; failed: number; notes: SyncNote[] };
 
-export async function launchApp(hub: string, opts?: LaunchOpts): Promise<boolean> {
-  if (!inApp()) return false;
-  try {
-    await invoke('launch_app', { hub, study: opts?.study === true });
-    return true;
-  } catch {
-    return false;
-  }
+function desktop<T>(command: string, args?: Record<string, unknown>) {
+  if (!inApp()) throw new Error('Open Fuwa Hub on your desktop to use this action.');
+  return invoke<T>(command, args);
 }
 
-export type SyncStripNote = { detail: string; at: number };
+export const launchApp = (hub: QuickApp, study = false) => desktop<void>('launch_app', { hub, study });
+export const runSuiteSync = () => desktop<SyncResult>('sync_suite');
+export const syncStrip = () => inApp() ? desktop<SyncNote[]>('sync_strip') : Promise.resolve([]);
+export const getSuiteAwayFolder = () => desktop<string | null>('get_suite_away_folder');
+export const setSuiteAwayFolder = (path: string | null) => desktop<void>('set_suite_away_folder', { path });
 
-export async function runSuiteSync(): Promise<{ ran: number; notes: SyncStripNote[] }> {
-  if (!inApp()) return { ran: 0, notes: [] };
-  try {
-    return await invoke<{ ran: number; notes: SyncStripNote[] }>('sync_suite');
-  } catch {
-    return { ran: 0, notes: [] };
-  }
+export async function pickFuwaRootFolder() {
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  return open({ directory: true, multiple: false, title: 'Fuwa folder' });
 }
 
-export async function syncStrip(): Promise<SyncStripNote[]> {
-  if (!inApp()) return [];
-  try {
-    const list = await invoke<SyncStripNote[]>('sync_strip');
-    return Array.isArray(list) ? list : [];
-  } catch {
-    return [];
-  }
-}
-
-export type SuiteAwayState = { path: string; on: boolean };
-
-export async function getSuiteAwayFolder(): Promise<SuiteAwayState> {
-  if (!inApp()) return { path: '', on: false };
-  try {
-    return await invoke<SuiteAwayState>('get_suite_away_folder');
-  } catch {
-    return { path: '', on: false };
-  }
-}
-
-export async function setSuiteAwayFolder(path: string | null): Promise<void> {
-  if (!inApp()) return;
-  await invoke('set_suite_away_folder', { path });
-}
-
-export async function pickFuwaRootFolder(): Promise<string | null> {
-  if (!inApp()) return null;
-  try {
-    const { open } = await import('@tauri-apps/plugin-dialog');
-    const picked = await open({ directory: true, multiple: false, title: 'Fuwa folder' });
-    if (picked == null) return null;
-    const p = Array.isArray(picked) ? picked[0] : picked;
-    return typeof p === 'string' ? p : null;
-  } catch {
-    return null;
-  }
+export function message(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
 }
