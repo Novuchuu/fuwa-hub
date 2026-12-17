@@ -1,82 +1,50 @@
-import { writeHubCommand } from '@fuwa/core/hub';
-import type { HubTarget } from './apps';
+import type { writeHubCommand } from '@fuwa/core/hub';
+import type { HubTarget, QuickApp } from './apps';
 import type { QuickPreview } from './quickadd';
+import type { RailItem } from './timeline';
 
+export type Command = Parameters<typeof writeHubCommand>[0];
 export type PendingItem = {
   id: string;
   eid: string;
-  app: 'focus' | 'plan' | 'note' | 'cards';
+  app: QuickApp;
   text: string;
   at: number;
-  status: 'pending' | 'waiting' | 'error' | 'done';
+  status: 'pending' | 'error';
   err?: string;
 };
 
-const WAIT_MS = 10_000;
+export const targets = ['task', 'habit', 'event', 'note', 'card'] as const;
 
-export async function sendQuickNote(text: string, onPending: (p: PendingItem) => void): Promise<void> {
-  const r = await writeHubCommand({
-    app: 'note',
-    op: 'add',
-    entity: 'line',
-    fields: { text },
-  });
-  if (!r.ok) return;
-  const item: PendingItem = { id: r.id, eid: r.eid, app: 'note', text, at: Date.now(), status: 'pending' };
-  onPending(item);
-  window.setTimeout(() => {
-    /* page polls today.json; status updated in UI */
-  }, WAIT_MS);
-}
-
-export function targetEnabled(_t: HubTarget): boolean {
-  return true;
-}
-
-export function targetHint(_t: HubTarget): string {
-  return '';
-}
-
-const APP_FOR: Record<HubTarget, 'focus' | 'plan' | 'note' | 'cards'> = {
-  task: 'focus',
-  habit: 'focus',
-  event: 'plan',
-  note: 'note',
-  card: 'cards',
-};
-
-const ENTITY_FOR: Record<HubTarget, 'task' | 'habit' | 'event' | 'line' | 'card'> = {
-  task: 'task',
-  habit: 'habit',
-  event: 'event',
-  note: 'line',
-  card: 'card',
-};
-
-export function targetApp(t: HubTarget) {
-  return APP_FOR[t];
-}
-
-export function targetEntity(t: HubTarget) {
-  return ENTITY_FOR[t];
-}
-
-export async function sendFromPreview(p: QuickPreview, target: HubTarget): Promise<ReturnType<typeof writeHubCommand> | null> {
-  const app = targetApp(target);
-  const entity = targetEntity(target);
-  if (p.kind === 'note' && p.text.trim()) {
-    return writeHubCommand({ app: 'note', op: 'add', entity: 'line', fields: { text: p.text.trim() } });
+export function addCommand(target: HubTarget, preview: QuickPreview, day: string, deck = '', back = ''): Command | null {
+  const text = preview.kind === 'event' ? preview.title : preview.text;
+  if (!text.trim()) return null;
+  switch (target) {
+    case 'card':
+      if (!deck || !back.trim()) return null;
+      return { app: 'cards', op: 'add', entity: 'card', fields: { front: text, back: back.trim(), deck } };
+    case 'event':
+      if (preview.kind !== 'event') return null;
+      return { app: 'plan', op: 'add', entity: 'event',
+        fields: { title: text, day: preview.day, start: preview.start, end: preview.end } };
+    case 'note':
+      return { app: 'note', op: 'add', entity: 'line', fields: { text, day } };
+    default:
+      return { app: 'focus', op: 'add', entity: target, fields: { name: text } };
   }
-  if (p.kind === 'event' && p.title.trim()) {
-    return writeHubCommand({
-      app: 'plan',
-      op: 'add',
-      entity: 'event',
-      fields: { title: p.title, day: p.day, start: p.start, end: p.end, kind: 'event' },
-    });
+}
+
+// Note lines are shortened previews. Plan's restore command requires more than the summary contains.
+export function itemCommand(item: RailItem, op: 'edit' | 'check' | 'remove' | 'restore', day: string, title = ''): Command | null {
+  const { app, id: eid, kind: entity } = item;
+  if (entity === 'card' || entity === 'session' || entity === 'note' || entity === 'now') return null;
+  if (op === 'check') {
+    if (entity === 'event') return null;
+    return { app, eid, entity, op, fields: { done: !item.done, ...(entity === 'habit' ? { day } : {}) } };
   }
-  if (p.kind === 'plain' && p.text.trim()) {
-    return writeHubCommand({ app, op: 'add', entity, fields: { text: p.text.trim(), name: p.text.trim(), title: p.text.trim() } });
+  if (op === 'edit') {
+    if (!title.trim()) return null;
+    return { app, eid, entity, op, fields: app === 'plan' ? { title: title.trim() } : { name: title.trim() } };
   }
-  return null;
+  return app === 'focus' ? { app, eid, entity, op } : null;
 }
