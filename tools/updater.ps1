@@ -200,9 +200,20 @@ try {
 
     if ($missing) { Fail $missing }
     else {
+        $core = Join-Path (Split-Path $root -Parent) 'fuwa-core'
+        if (-not (Test-Path -LiteralPath (Join-Path $core 'src'))) {
+            if (Get-Command gh -ErrorAction SilentlyContinue) { & gh repo clone Novuchuu/fuwa-core $core | Out-Null }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $core 'src'))) {
+            Fail '..\fuwa-core is missing. Put fuwa-core next to this repo, or install the GitHub CLI and try again.'
+            return
+        }
         Set-Content -LiteralPath $log -Value '' -Encoding UTF8
         $build = 'npm run tauri build -- --bundles nsis'
-        if (-not (Test-Path -LiteralPath (Join-Path $app 'node_modules\.bin\tauri.cmd'))) { $build = 'npm ci && ' + $build }
+        $pre = @()
+        if (-not (Test-Path -LiteralPath (Join-Path $core 'node_modules'))) { $pre += ('npm ci --prefix "' + $core + '"') }
+        if (-not (Test-Path -LiteralPath (Join-Path $app 'node_modules\.bin\tauri.cmd'))) { $pre += 'npm ci' }
+        if ($pre.Count) { $build = ($pre -join ' && ') + ' && ' + $build }
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $env:ComSpec
         $psi.Arguments = '/d /c "(' + $build + ') > "' + $log + '" 2>&1"'

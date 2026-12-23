@@ -17,4 +17,6 @@ Keep `fuwa-core` beside `fuwa-hub`. On Windows, use **Install Fuwa Hub.bat** or 
 
 For development, run `npm ci` in `../fuwa-core` and in `app`. From `app`, use `npm run tauri dev` for desktop features or `npm run dev` for a browser preview. Run `npm run verify` for frontend checks and `cargo test` in `app/src-tauri` for native tests.
 
+**Releases:** daily Windows installs use the `.bat` updaters above. A tagged GitHub release uses `build-all.bat` and `make-release.bat` with `../fuwa-dev` and a `CHANGELOG.md` section for that version (`AGENTS.md` Release).
+
 Hub looks for executables on PATH, then in `~/.local/bin` on Linux or the app’s folder under `%LOCALAPPDATA%` on Windows. Custom absolute paths in the Hub data folder’s `paths.json` take precedence. Use the `apps` object with keys such as `fuwa-focus` and `fuwa-cards`.

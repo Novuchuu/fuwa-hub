@@ -27,7 +27,10 @@ Run from `app/` unless noted. Requires **Node.js** and **Rust** (edition **2024*
 | `npm test` | Vitest (`src/tests`) |
 | `npm run build` | Production Vite build → `app/build` |
 | `npm run verify` | **check → test → build** (README's pre-PR gate) |
-| `npm run tauri build -- --bundles nsis` | Release installer (what `tools/updater.ps1` uses) |
+| `npm run tauri build -- --bundles nsis` | Release installer (what `tools/updater.ps1` and `build-all.bat` use) |
+| `python3 tools/bump-version.py X.Y.Z` | Bump version in all manifest files (needs `../fuwa-dev` like other Fuwa apps) |
+| `build-all.bat` | Windows installer into `release\<version>\` plus signed `SHA256SUMS.txt` (desktop only) |
+| `make-release.bat` | Fetch `main`, build, publish GitHub release `v<version>` (needs `../fuwa-dev`, Git, `gh`) |
 | `cargo fmt` | Format Rust (`app/src-tauri`, uses `rustfmt.toml`) |
 | `cargo test` | Rust unit tests in `apps.rs` (and any others added) |
 | `powershell -File tools/updater.ps1 -SelfTest` | Smoke-test updater phase parsing (Windows) |
@@ -38,12 +41,16 @@ Run from `app/` unless noted. Requires **Node.js** and **Rust** (edition **2024*
 
 ## Release
 
-Personal install path is the updater scripts above. For versioned releases aligned with the rest of Fuwa:
+Personal install on Windows is **Install Fuwa Hub.bat** / **Update desktop app.bat** (`tools/updater.ps1`). They expect `fuwa-core` as a sibling folder and will clone it with the GitHub CLI when it is missing.
 
-1. Bump version consistently in `app/package.json`, `app/src-tauri/Cargo.toml`, and `app/src-tauri/tauri.conf.json`.
-2. Add a `CHANGELOG.md` section (keep user-facing notes; match existing tone).
-3. If shipping through Fuwa Dev's release train: tag **`vX.Y.Z`**, update release notes / whatsNew in fuwa-dev as that repo documents, and run **`make-release` on Novu's PC** via fuwa-dev. Published artifacts use minisign on **`SHA256SUMS.txt`** there—not in this repo.
-4. Never commit, log, or print signing keys, keystores, passwords, or minisign secrets. **Do not create a new keystore.**
+Versioned GitHub releases (Windows installer only; no Android):
+
+1. `python3 tools/bump-version.py X.Y.Z` with `../fuwa-dev` and `../fuwa-core` beside this repo (same bump script as the other Fuwa apps).
+2. Add a `CHANGELOG.md` section for that version.
+3. On the release PC: `build-all.bat`, then `make-release.bat` (or `make-release.bat nobuild` after a fresh build). Both call `../fuwa-dev/tools/shared/sign-sums.bat`; the minisign secret stays in `signing\fuwa-release.key`, never in git.
+4. If the suite release train also lists Hub in fuwa-dev, update whatsNew there when that repo documents.
+
+Never commit, log, or print signing keys, keystores, passwords, or minisign secrets. **Do not create a new keystore.**
 
 Agents do not run full release builds or signing in cloud CI unless explicitly asked.
 

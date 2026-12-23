@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -12,7 +16,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Checkout fuwa-core
         uses: actions/checkout@v4
@@ -22,30 +27,45 @@ jobs:
           path: fuwa-core
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: app/package-lock.json
+          cache-dependency-path: |
+            app/package-lock.json
+            fuwa-core/package-lock.json
 
-      - run: |
+      - name: Move fuwa-core next to this repo
+        run: |
           rm -rf ../fuwa-core
           mv fuwa-core ../fuwa-core
+          test -f ../fuwa-core/package.json
+          test -f ../fuwa-core/rust/Cargo.toml
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Tauri Linux deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
-            patchelf libssl-dev build-essential pkg-config
-
-      - uses: Swatinem/rust-cache@v2
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/src-tauri
 
-      - run: |
+      - name: Install Tauri Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            build-essential \
+            pkg-config \
+            file
+
+      - name: Install npm dependencies
+        run: |
           npm ci --prefix ../fuwa-core
           npm ci --prefix app
 
@@ -64,9 +84,11 @@ jobs:
   nix:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: DeterminateSystems/nix-installer-action@v19
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v19
 
-      - name: Nix build (no fuwa-core npm pre-step)
+      - name: Nix package
         run: nix build .#default -L
