@@ -99,12 +99,18 @@ fn get_suite_away_folder(app: tauri::AppHandle) -> Result<Option<String>, String
 
 #[tauri::command]
 fn set_suite_away_folder(app: tauri::AppHandle, path: Option<String>) -> Result<(), String> {
+    let file = paths_file(&app);
     let dirs = apps::LAUNCH_APPS
         .iter()
         .map(|app| apps::sync_dir_for_slug(app.slug))
         .collect::<Option<Vec<_>>>()
         .ok_or("Home folder unknown.")?;
-    apps::save_folder(&paths_file(&app), &dirs, path.as_deref())
+    let turn_on = path.as_deref().is_some_and(|p| !p.trim().is_empty());
+    apps::save_folder(&file, &dirs, path.as_deref())?;
+    if turn_on {
+        let _ = sync_run::run_suite_sync(&file);
+    }
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
