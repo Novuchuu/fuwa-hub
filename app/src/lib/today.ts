@@ -3,6 +3,12 @@ import { hubInboxList, hubReadToday } from '@fuwa/core/native';
 import type { CardsToday, FocusToday, NoteToday, PlanToday } from './timeline';
 import { APPS, type QuickApp } from './apps';
 
+export function pendingTodayFile(app: QuickApp, raw: string | null): TodayFile | null {
+  const data = parseTodayFile(raw);
+  if (!data || data.app !== app || !Array.isArray(data.applied)) return null;
+  return { app, applied: data.applied };
+}
+
 export type { NoteToday } from './timeline';
 
 export function currentSummary(app: QuickApp, raw: string | null, day: string) {
@@ -15,18 +21,29 @@ export function currentSummary(app: QuickApp, raw: string | null, day: string) {
   return data;
 }
 
-async function readAppToday<T>(app: QuickApp, day: string) {
-  return currentSummary(app, await hubReadToday(app), day) as (T & TodayFile) | null;
-}
-
 export async function loadAllToday(day: string) {
-  const [focus, plan, note, cards] = await Promise.all([
-    readAppToday<FocusToday>('focus', day),
-    readAppToday<PlanToday>('plan', day),
-    readAppToday<NoteToday>('note', day),
-    readAppToday<CardsToday>('cards', day),
-  ]);
-  return { focus, plan, note, cards };
+  const rows = await Promise.all(
+    APPS.map(async ({ hub }) => {
+      const raw = await hubReadToday(hub);
+      return [
+        hub,
+        currentSummary(hub, raw, day),
+        pendingTodayFile(hub, raw),
+      ] as const;
+    }),
+  );
+  const pendingToday = Object.fromEntries(rows.map(([hub, , pending]) => [hub, pending])) as Record<
+    QuickApp,
+    TodayFile | null
+  >;
+  const byHub = Object.fromEntries(rows.map(([hub, summary]) => [hub, summary]));
+  return {
+    focus: byHub.focus as (FocusToday & TodayFile) | null,
+    plan: byHub.plan as (PlanToday & TodayFile) | null,
+    note: byHub.note as (NoteToday & TodayFile) | null,
+    cards: byHub.cards as (CardsToday & TodayFile) | null,
+    pendingToday,
+  };
 }
 
 export function notePending(applied: TodayFile | null, cmdId: string): boolean {

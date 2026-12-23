@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { currentSummary } from '$lib/today';
+import { currentSummary, pendingTodayFile } from '$lib/today';
 import { pendingForItem } from '$lib/pending';
 import { parseQuickAdd } from '$lib/quickadd';
 
@@ -8,6 +8,11 @@ it('ignores old, misfiled and malformed summaries', () => {
   for (const data of [{app: 'note'}, {app: 'plan', day: '2026-12-16'}, {app: 'plan', items: [null]}]) {
     expect(currentSummary('plan', JSON.stringify(data), day)).toBeNull();
   }
+});
+it('keeps applied rows when the visible summary is rejected', () => {
+  const raw = JSON.stringify({ app: 'note', day: '2026-12-16', applied: [{ id: 'c-1', ok: true }] });
+  expect(currentSummary('note', raw, day)).toBeNull();
+  expect(pendingTodayFile('note', raw)?.applied?.[0]?.id).toBe('c-1');
 });
 it('keeps pending changes local to one app', () => {
   expect(pendingForItem([{app: 'focus', eid: 'same', id: 'a', status: 'pending', at: 1, text: ''}], 'plan', 'same')).toBeUndefined();

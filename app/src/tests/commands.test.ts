@@ -18,7 +18,7 @@ describe('Hub commands', () => {
       expect(itemCommand({ ...item, kind }, 'edit', day, 'changed')).toBeNull();
     }
     expect(itemCommand(item, 'check', day)).toBeNull();
+    expect(itemCommand({ ...item, kind: 'due' }, 'check', day)).toBeNull();
     expect(itemCommand(item, 'remove', day)).toBeNull();
-    expect(itemCommand({ ...item, kind: 'due' }, 'check', day)?.entity).toBe('due');
   });
 });

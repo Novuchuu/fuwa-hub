@@ -50,7 +50,9 @@ fn installed_in(dir: &Path, app: &LaunchApp) -> Option<PathBuf> {
 
 pub fn find_program(app: &LaunchApp, chosen: &HashMapOverride) -> Option<PathBuf> {
     if let Some(path) = chosen.get(app.slug) {
-        return (path.is_absolute() && path.is_file()).then(|| path.clone());
+        if path.is_absolute() && path.is_file() {
+            return Some(path.clone());
+        }
     }
     if let Some(path) = std::env::var_os("PATH") {
         for dir in std::env::split_paths(&path).filter(|d| d.is_absolute()) {
@@ -168,6 +170,14 @@ pub fn save_folder(file: &Path, dirs: &[PathBuf], path: Option<&str>) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stale_override_falls_back_to_discovery() {
+        let mut chosen = HashMapOverride::new();
+        chosen.insert("fuwa-note".into(), PathBuf::from("/definitely-missing-fuwa-hub-test"));
+        let note = &LAUNCH_APPS[2];
+        assert_eq!(find_program(note, &chosen), find_program(note, &HashMapOverride::new()));
+    }
 
     #[test]
     fn folder_changes_preserve_legacy_paths_and_rollback_on_failure() {

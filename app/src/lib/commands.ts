@@ -39,7 +39,7 @@ export function itemCommand(item: RailItem, op: 'edit' | 'check' | 'remove' | 'r
   const { app, id: eid, kind: entity } = item;
   if (entity === 'card' || entity === 'session' || entity === 'note' || entity === 'now') return null;
   if (op === 'check') {
-    if (entity === 'event') return null;
+    if (entity === 'event' || entity === 'due') return null;
     return { app, eid, entity, op, fields: { done: !item.done, ...(entity === 'habit' ? { day } : {}) } };
   }
   if (op === 'edit') {
