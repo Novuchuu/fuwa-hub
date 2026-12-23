@@ -38,6 +38,7 @@
   let writing = $state(false);
   let latest = $state<SyncNote>();
   let syncResult = $state('');
+  let syncPinned = $state(false);
   let toast = $state('');
   let undo = $state<{ id: string; item: RailItem }>();
   let hideToast: ReturnType<typeof setTimeout>;
@@ -83,8 +84,10 @@
       const { notes, ran, failed } = await runSuiteSync();
       latest = notes[0];
       syncResult = syncSummary(ran, failed);
+      syncPinned = failed > 0;
     } catch (e) {
       syncResult = message(e);
+      syncPinned = true;
     } finally {
       syncing = false;
     }
@@ -107,7 +110,7 @@
         waiting = inbox;
         if (!syncing && notes[0] && notes[0].at > (latest?.at ?? 0)) {
           latest = notes[0];
-          if (!syncResult.includes('failed')) syncResult = '';
+          if (!syncPinned) syncResult = '';
         }
       } catch (e) {
         notify(message(e));
