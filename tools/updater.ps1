@@ -206,8 +206,7 @@ try {
         }
         if (-not (Test-Path -LiteralPath (Join-Path $core 'src'))) {
             Fail '..\fuwa-core is missing. Put fuwa-core next to this repo, or install the GitHub CLI and try again.'
-            return
-        }
+        } else {
         Set-Content -LiteralPath $log -Value '' -Encoding UTF8
         $build = 'npm run tauri build -- --bundles nsis'
         $pre = @()
@@ -221,6 +220,7 @@ try {
         $psi.UseShellExecute = $false
         $psi.CreateNoWindow = $true
         $script:proc = [System.Diagnostics.Process]::Start($psi)
+        }
     }
 
     $timer = New-Object System.Windows.Threading.DispatcherTimer
