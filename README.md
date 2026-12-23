@@ -10,7 +10,7 @@ One gentle window for **Focus**, **Plan**, **Note**, and **Cards** on your PC. O
   <img src="docs/images/hub-dashboard.png" alt="Fuwa Hub dashboard — app tiles, Today and Anytime panels" width="900" />
 </p>
 
-*Desktop preview in the browser (`npm run dev`); the desktop app shows the same layout with live summaries from your installed apps.*
+*Screenshot from the Hub UI with sample today summaries (Focus, Plan, Note, Cards); your install fills these from the apps on your PC.*
 
 Hub is **local-first**: no account, no cloud backend, no telemetry. It reads summary files the apps write on this machine and queues commands they can pick up when you open them.
 
