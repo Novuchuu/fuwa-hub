@@ -96,8 +96,9 @@ button.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--i
 header { padding: 18px 0 16px; border-bottom: 1px solid var(--rule); }
 .brand { font: 600 20px var(--font-head); letter-spacing: -.03em; gap: 10px; }
 .brand img { width: 44px; height: 44px; object-fit: contain; }
-header nav, footer, small, form p { color: var(--ink-soft); font-size: 14px; line-height: 1.45; }
+header nav, footer, small, dialog > p { color: var(--ink-soft); font-size: 14px; line-height: 1.45; }
 header nav button { text-transform: capitalize; }
+dialog > p { margin: 0 0 14px; }
 form p { margin: 0; }
 .welcome { padding: clamp(22px, 4.5vh, 48px) 0 26px; flex-wrap: wrap; gap: 20px; align-items: flex-end; }
 .date { font-size: 14px; color: var(--accent); font-weight: 600; letter-spacing: .05em; }
