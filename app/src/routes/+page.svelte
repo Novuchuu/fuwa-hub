@@ -19,7 +19,7 @@
   type Modal = { type: 'editor'; target: HubTarget; item?: RailItem } | { type: 'keys' | 'folder' };
   const shortcuts = [
     ['A / +', 'Quick add'], ['/', 'New note'], ['J / K', 'Move selection'], ['E', 'Edit item'],
-    ['Space', 'Check item'], ['X / U', 'Remove or undo in Focus'], ['D', 'Expand today'],
+    ['Space', 'Check item'], ['X / U', 'Remove or undo in Focus'], ['D', 'Expand or collapse today'],
     ['F P N C', 'Open Focus, Plan, Note, or Cards'], ['R', 'Review cards'], ['S', 'Sync'],
     ['T / Shift T', 'Theme or tone'], ['?', 'Shortcuts'], ['Esc', 'Close']
   ];
@@ -301,7 +301,7 @@
                 </g>
               </svg>
               <h3>{section.empty}</h3>
-              <small>{target === 'event' ? 'Schedule, habits, and notes show here.' : 'Tasks you can pick up anytime.'}</small>
+              <small>{target === 'event' ? 'Schedule, habits, and notes show here.' : 'Add a task to pick up when you’re ready.'}</small>
             </div>
           {/if}
           {#if items.length > 6}
@@ -335,7 +335,7 @@
 {#if undo || toast}
   <div class="toast" role="status">
     {#if undo}
-      Sent removal to Focus <button disabled={writing} onclick={() => undo && change(undo.item, 'restore')}>Undo</button>
+      Removal sent to Focus <button disabled={writing} onclick={() => undo && change(undo.item, 'restore')}>Undo</button>
     {:else}{toast}{/if}
   </div>
 {/if}

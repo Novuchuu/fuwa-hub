@@ -12,7 +12,7 @@
     send: (command: Command, text: string) => Promise<void>; close: () => void;
   } = $props();
 
-  const hints = { task: 'What needs doing?', habit: 'Daily habit', event: 'Shift Fri 2–10pm', note: 'A line for today…', card: 'Front' };
+  const hints = { task: 'What needs doing?', habit: 'Daily habit', event: 'Shift Fri 2–10pm', note: 'A line for today…', card: 'Front of card' };
   let target = $state<HubTarget>(untrack(() => initial));
   let text = $state(untrack(() => item?.title ?? ''));
   let back = $state('');

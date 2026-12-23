@@ -30,7 +30,7 @@
   function save(next: string | null) {
     void run(async () => {
       await setSuiteAwayFolder(next);
-      saved(next ? 'Away folder saved for all apps.' : 'Away folder off.');
+      saved(next ? 'Away folder saved for all apps.' : 'Away folder turned off.');
       close();
     });
   }
