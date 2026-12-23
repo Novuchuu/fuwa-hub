@@ -30,11 +30,18 @@ describe('dashboard status', () => {
     const result = summaries({ focus: null, note: { app: 'note', wordCount: 0 }, plan: null, cards: null });
     expect(result.focus).toBe('Start a session');
     expect(result.note).toBe('0 words today');
+    expect(result.cards).toBe('Open decks');
+  });
+
+  it('uses open labels when summaries are missing', () => {
+    const result = summaries({ focus: null, note: null, plan: null, cards: null });
+    expect(result.note).toBe('Open notebook');
+    expect(result.cards).toBe('Open decks');
   });
 
   it('reports launch failures without promising a data transfer', () => {
-    expect(syncSummary(0, 0)).toContain('No installed apps');
+    expect(syncSummary(0, 0)).toContain('No Fuwa apps');
     expect(syncSummary(3, 1)).toContain('failed');
-    expect(syncSummary(1, 0)).toContain('1 app');
+    expect(syncSummary(1, 0)).toContain('Checked 1');
   });
 });

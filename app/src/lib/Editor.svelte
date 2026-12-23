@@ -12,7 +12,7 @@
     send: (command: Command, text: string) => Promise<void>; close: () => void;
   } = $props();
 
-  const hints = { task: 'What needs doing?', habit: 'A daily habit', event: 'Shift Fri 2-10pm', note: 'Write a line…', card: 'Front of card' };
+  const hints = { task: 'What needs doing?', habit: 'Daily habit', event: 'Shift Fri 2-10pm', note: 'A line for today…', card: 'Front of card' };
   let target = $state<HubTarget>(untrack(() => initial));
   let text = $state(untrack(() => item?.title ?? ''));
   let back = $state('');
@@ -57,9 +57,9 @@
         <option value="">Choose a deck</option>
         {#each decks as d}<option value={d.id}>{d.name}</option>{/each}
       </select>
-      {#if !decks.length}<small>Open Cards and create a deck to get started.</small>{/if}
+      {#if !decks.length}<small>Create a deck in Cards first.</small>{/if}
     {:else if !item && target === 'event' && text.trim()}
-      <small>{preview.kind === 'event' ? previewLabel(preview) : 'Check the hours and minutes in this time range.'}</small>
+      <small>{preview.kind === 'event' ? previewLabel(preview) : 'Use a valid time range (e.g. Fri 9-12pm).'}</small>
     {/if}
     {#if error}<div role="alert">{error}</div>{/if}
     <button class="primary" disabled={!command || busy}>{item ? 'Save changes' : 'Add ' + target}</button>

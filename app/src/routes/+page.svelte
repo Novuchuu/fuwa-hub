@@ -18,10 +18,10 @@
 
   type Modal = { type: 'editor'; target: HubTarget; item?: RailItem } | { type: 'keys' | 'folder' };
   const shortcuts = [
-    ['A / +', 'Quick add'], ['/', 'New note'], ['J / K', 'Next or previous item'], ['E', 'Edit selected item'],
-    ['Space', 'Check selected item'], ['X / U', 'Remove or undo in Focus'], ['D', 'Expand or collapse today'],
-    ['F P N C', 'Open Focus, Plan, Note or Cards'], ['R', 'Review cards'], ['S', 'Sync apps'],
-    ['T / Shift T', 'Change theme or tone'], ['?', 'Keyboard shortcuts'], ['Esc', 'Close dialog']
+    ['A / +', 'Quick add'], ['/', 'New note'], ['J / K', 'Move selection'], ['E', 'Edit item'],
+    ['Space', 'Check item'], ['X / U', 'Remove or undo in Focus'], ['D', 'Expand or collapse today'],
+    ['F P N C', 'Open Focus, Plan, Note, or Cards'], ['R', 'Review cards'], ['S', 'Sync'],
+    ['T / Shift T', 'Theme or tone'], ['?', 'Shortcuts'], ['Esc', 'Close']
   ];
   let theme = $state(loadFamily());
   let tone = $state(loadToneMode());
@@ -233,7 +233,7 @@
         <button class="tile" data-app={app.hub} title={'Open ' + app.name} onclick={() => launch(app.hub)}>
           <img src={'/apps/' + app.exe + '.png'} alt="" />
           <span class="summary"><strong>{app.name}</strong>
-            <small>{queued ? 'Waiting for ' + app.name : stats[app.hub]}</small>
+            <small>{queued ? 'Waiting on ' + app.name : stats[app.hub]}</small>
           </span>
           <Icon name="open" size={16} />
         </button>
@@ -242,7 +242,7 @@
 
     {#each pending.filter(p => p.status === 'error') as p (p.id)}
       <div class="spread notice" role="alert">
-        <span>{appDisplayName(p.app)} has not confirmed “{p.text}” · {p.err}</span>
+        <span>{appDisplayName(p.app)} did not confirm “{p.text}” — {p.err}</span>
         <button onclick={() => pending = dropPendingId(pending, p.id)}>Dismiss</button>
       </div>
     {/each}
@@ -301,11 +301,11 @@
                 </g>
               </svg>
               <h3>{section.empty}</h3>
-              <small>{target === 'event' ? 'Events, habits and notes appear here.' : 'Add a task to pick up when you’re ready.'}</small>
+              <small>{target === 'event' ? 'Schedule, habits, and notes show here.' : 'Add a task to pick up when you’re ready.'}</small>
             </div>
           {/if}
           {#if items.length > 6}
-            <button class="more" aria-expanded={expanded} onclick={() => expanded = !expanded}>{expanded ? 'Show less' : 'Show full day'}</button>
+            <button class="more" aria-expanded={expanded} onclick={() => expanded = !expanded}>{expanded ? 'Show less' : 'See full day'}</button>
           {/if}
         </section>
       {/each}
@@ -314,7 +314,7 @@
 
   <footer class="spread">
     <div role="status">
-      <span>{syncing ? 'Checking apps…' : syncResult || (inApp() ? 'Local dashboard' : 'Desktop preview')}</span>
+      <span>{syncing ? 'Syncing…' : syncResult || (inApp() ? 'All local' : 'Browser preview')}</span>
       {#if latest}<small>{latest.detail} · {new Date(latest.at).toLocaleString([], {dateStyle: 'short', timeStyle: 'short'})}</small>{/if}
     </div>
     <button onclick={() => modal = { type: 'folder' }}><Icon name="folder" />Away folder</button>
@@ -326,7 +326,7 @@
 {:else if modal?.type === 'folder'}
   <AwayFolder {close} saved={notify} />
 {:else if modal?.type === 'keys'}
-  <Sheet title="Keyboard shortcuts" {close}>
+  <Sheet title="Shortcuts" {close}>
     {#each shortcuts as [key, description]}
       <div class="spread shortcut"><span>{description}</span><kbd>{key}</kbd></div>
     {/each}

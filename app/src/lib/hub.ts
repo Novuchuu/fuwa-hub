@@ -8,7 +8,7 @@ export function summaries(data: TodaySummaries): Record<QuickApp, string> {
   const words = note?.wordCount ?? 0;
   return {
     focus: focus ? (focus.minutesToday ?? 0) + ' min focused' : 'Start a session',
-    plan: plan?.next?.title ?? (plan ? (plan.dueWeek?.length ?? 0) + ' due this week' : 'View schedule'),
+    plan: plan?.next?.title ?? (plan ? (plan.dueWeek?.length ?? 0) + ' due this week' : 'See schedule'),
     note: note ? words + (words === 1 ? ' word today' : ' words today') : 'Open notebook',
     cards: cards ? (cards.due ?? 0) + ' due today' : 'Open decks'
   };
@@ -23,12 +23,11 @@ export function shortcutKey(e: KeyboardEvent) {
 }
 
 export function launchTarget(key: string) {
-  if (key === 'l') return 'focus';
   return APPS.find(a => a.hub[0] === key)?.hub;
 }
 
 export function syncSummary(ran: number, failed: number) {
-  if (failed) return failed === 1 ? 'One sync process failed' : failed + ' sync processes failed';
-  if (!ran) return 'No installed apps found';
-  return 'Background check finished for ' + ran + (ran === 1 ? ' app' : ' apps');
+  if (failed) return failed === 1 ? 'One app failed to sync' : failed + ' apps failed to sync';
+  if (!ran) return 'No Fuwa apps installed';
+  return 'Checked ' + ran + (ran === 1 ? ' app' : ' apps');
 }
