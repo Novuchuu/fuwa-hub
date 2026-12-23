@@ -36,7 +36,7 @@ fn hub_read_today(app: String) -> Result<Option<String>, String> {
 
 #[tauri::command]
 fn hub_inbox_list(app: String) -> Result<Vec<fuwa_core::hub::InboxFile>, String> {
-    apps::list_inbox(&app)
+    fuwa_core::hub::inbox_list(&app)
 }
 
 #[tauri::command]

@@ -68,36 +68,6 @@ pub fn find_program(app: &LaunchApp, chosen: &HashMapOverride) -> Option<PathBuf
     installed_in(&dir, app)
 }
 
-pub fn list_inbox(app: &str) -> Result<Vec<fuwa_core::hub::InboxFile>, String> {
-    use fuwa_core::hub::{InboxFile, MAX_CMD_BYTES, inbox_dir};
-    let dir = inbox_dir(app)?;
-    let mut names: Vec<String> = Vec::new();
-    let rd = match std::fs::read_dir(&dir) {
-        Ok(rd) => rd,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(e.to_string()),
-    };
-    for item in rd.flatten() {
-        let name = item.file_name().to_string_lossy().into_owned();
-        if !name.ends_with(".json") || name.starts_with('.') {
-            continue;
-        }
-        names.push(name);
-    }
-    names.sort();
-    let mut out = Vec::new();
-    for name in names {
-        let Ok(body) = std::fs::read_to_string(dir.join(&name)) else {
-            continue;
-        };
-        if body.len() > MAX_CMD_BYTES {
-            continue;
-        }
-        out.push(InboxFile { name, body });
-    }
-    Ok(out)
-}
-
 pub type HashMapOverride = std::collections::HashMap<String, PathBuf>;
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
