@@ -12,7 +12,7 @@
     send: (command: Command, text: string) => Promise<void>; close: () => void;
   } = $props();
 
-  const hints = { task: 'What needs doing?', habit: 'Daily habit', event: 'Shift Fri 2-10pm', note: 'A line for today…', card: 'Front text' };
+  const hints = { task: 'What needs doing?', habit: 'Daily habit', event: 'Shift Fri 2-10pm', note: 'A line for today…', card: 'Front of card' };
   const editTitle = $derived(item?.kind === 'due' ? 'Edit item' : item ? 'Edit ' + item.kind : 'Quick add');
   let target = $state<HubTarget>(untrack(() => initial));
   let text = $state(untrack(() => item?.title ?? ''));

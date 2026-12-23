@@ -19,7 +19,7 @@
   type Modal = { type: 'editor'; target: HubTarget; item?: RailItem } | { type: 'keys' | 'folder' };
   const shortcuts = [
     ['A / +', 'Quick add'], ['/', 'New note'], ['J / K', 'Move selection'], ['E', 'Edit item'],
-    ['Space', 'Check item'], ['X / U', 'Remove or undo'], ['D', 'More or less of today'],
+    ['Space', 'Check item'], ['X / U', 'Remove or undo in Focus'], ['D', 'Show more or less of today'],
     ['F P N C', 'Open Focus, Plan, Note, or Cards'], ['R', 'Review cards'], ['S', 'Sync'],
     ['T / Shift T', 'Theme or tone'], ['?', 'Shortcuts'], ['Esc', 'Close']
   ];
@@ -334,7 +334,7 @@
 {#if undo || toast}
   <div class="toast" role="status">
     {#if undo}
-      Remove queued for Focus. <button disabled={writing} onclick={() => undo && change(undo.item, 'restore')}>Undo</button>
+      Removal queued for Focus. <button disabled={writing} onclick={() => undo && change(undo.item, 'restore')}>Undo</button>
     {:else}{toast}{/if}
   </div>
 {/if}
