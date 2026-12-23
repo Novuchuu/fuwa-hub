@@ -8,7 +8,7 @@ export function summaries(data: TodaySummaries): Record<QuickApp, string> {
   const words = note?.wordCount ?? 0;
   return {
     focus: focus ? (focus.minutesToday ?? 0) + ' min focused' : 'Start a session',
-    plan: plan?.next?.title ?? (plan ? (plan.dueWeek?.length ?? 0) + ' due this week' : 'See schedule'),
+    plan: plan?.next?.title ?? (plan ? (plan.dueWeek?.length ?? 0) + ' due this week' : 'Open Plan'),
     note: note ? words + (words === 1 ? ' word today' : ' words today') : 'Open notebook',
     cards: cards ? (cards.due ?? 0) + ' due today' : 'Open decks'
   };

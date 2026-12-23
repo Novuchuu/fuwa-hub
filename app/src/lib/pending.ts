@@ -17,7 +17,7 @@ export function reconcilePending(
       const row = appliedRow(today, p.id);
       if (!row) {
         if (p.status === 'pending' && inbox?.[p.app] === false && Date.now() - p.at > 15_000) {
-          return { ...p, status: 'error' as const, err: 'No confirmation received. Check the app before trying again.' };
+          return { ...p, status: 'error' as const, err: 'No confirmation yet. Open the app and try again.' };
         }
         return p;
       }
