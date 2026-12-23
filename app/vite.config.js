@@ -24,6 +24,7 @@ const hubTauriAlias = coreTauriPkgs.map((pkg) => ({
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [sveltekit()],
+  build: { assetsInlineLimit: 0 }, // Keep local fonts compatible with the self-only font policy.
   resolve: { dedupe: coreTauriPkgs, alias: hubTauriAlias },
   // `npm test` runs the files named *.test.ts with Vitest, in a simulated browser.
   test: { environment: "jsdom", include: ["src/**/*.test.ts"] },

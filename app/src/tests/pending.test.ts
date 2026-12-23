@@ -31,3 +31,7 @@ describe('pending reconciliation', () => {
     expect(dropPendingId([base, { ...base, id: 'c-2' }], 'c-1')).toHaveLength(1);
   });
 });
+it('flags a missing acknowledgement only after the command leaves the inbox', () => {
+  expect(reconcilePending([base], {}, { note: true })[0].status).toBe('pending');
+  expect(reconcilePending([base], {}, { note: false })[0].status).toBe('error');
+});

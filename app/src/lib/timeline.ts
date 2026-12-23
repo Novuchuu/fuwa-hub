@@ -1,6 +1,6 @@
 import type { QuickApp as HubApp } from './apps';
 
-export type RailKind = 'event' | 'session' | 'habit' | 'card' | 'note' | 'due';
+export type RailKind = 'task' | 'now' | 'event' | 'session' | 'habit' | 'card' | 'note' | 'due';
 
 export type RailItem = {
   id: string;
@@ -11,8 +11,6 @@ export type RailItem = {
   at?: string;
   minutes?: number;
   done?: boolean;
-  pending?: boolean;
-  waiting?: boolean;
 };
 
 export type FocusToday = {
@@ -31,7 +29,7 @@ export type PlanToday = {
 
 export type CardsToday = {
   due?: number;
-  decks?: { name: string; due: number }[];
+  decks?: { id: string; name: string; due: number }[];
   streak?: number;
 };
 
@@ -61,7 +59,7 @@ export function mergeRail(
       kind: it.kind === 'due' ? 'due' : 'event',
       title: it.title,
       at: it.start,
-      sub: it.end ? `${it.start}–${it.end}` : it.day,
+      sub: it.start && it.end ? `${it.start}–${it.end}` : it.start,
     });
   }
   if (focus?.session?.running) {
@@ -77,22 +75,22 @@ export function mergeRail(
     out.push({ id: h.id, app: 'focus', kind: 'habit', title: h.name, done: h.doneToday });
   }
   if ((cards?.due ?? 0) > 0) {
-    out.push({ id: 'cards-due', app: 'cards', kind: 'card', title: `${cards!.due} cards due`, sub: 'Review' });
+    out.push({ id: 'cards-due', app: 'cards', kind: 'card', title: `${cards?.due} ${cards?.due === 1 ? 'card' : 'cards'} due`, sub: 'Review' });
   }
   for (const l of (note?.lines ?? []).slice(-4)) {
     out.push({ id: l.id, app: 'note', kind: 'note', title: l.text });
   }
   out.sort((a, b) => hmToMin(a.at) - hmToMin(b.at));
   const idx = out.findIndex((x) => hmToMin(x.at) >= nowMin);
-  if (idx > 0) out.splice(idx, 0, { id: 'now', app: 'plan', kind: 'event', title: 'Now', at: '' });
+  if (idx > 0) out.splice(idx, 0, { id: 'now', app: 'plan', kind: 'now', title: 'Now', at: '' });
   return out;
 }
 
 export function anytimeTasks(focus: FocusToday | null): RailItem[] {
-  return (focus?.tasks?.open ?? []).slice(0, 20).map((t) => ({
+  return (focus?.tasks?.open ?? []).map((t) => ({
     id: t.id,
     app: 'focus',
-    kind: 'event',
+    kind: 'task',
     title: t.name,
     minutes: t.minutes,
     sub: t.onTimer ? 'on timer' : undefined,

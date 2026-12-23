@@ -1,26 +1,30 @@
 import { parseTodayFile, wasApplied, type TodayFile } from '@fuwa/core/hub';
 import { hubInboxList, hubReadToday } from '@fuwa/core/native';
 import type { CardsToday, FocusToday, NoteToday, PlanToday } from './timeline';
-import type { QuickApp } from './apps';
+import { APPS, type QuickApp } from './apps';
 
 export type { NoteToday } from './timeline';
 
-export async function readAppToday<T>(app: QuickApp): Promise<T | null> {
-  const raw = await hubReadToday(app);
-  return parseTodayFile(raw) as T | null;
+export function currentSummary(app: QuickApp, raw: string | null, day: string) {
+  const data = parseTodayFile(raw);
+  if (data?.app !== app || (data.day && data.day !== day)) return null;
+  const tasks = data.tasks as FocusToday['tasks'];
+  for (const rows of [data.items, data.lines, data.decks, data.habits, tasks?.open, data.dueWeek]) {
+    if (rows != null && (!Array.isArray(rows) || rows.some(row => !row || typeof row.id !== 'string'))) return null;
+  }
+  return data;
 }
 
-export async function loadAllToday(): Promise<{
-  focus: FocusToday | null;
-  plan: PlanToday | null;
-  note: NoteToday | null;
-  cards: CardsToday | null;
-}> {
+async function readAppToday<T>(app: QuickApp, day: string) {
+  return currentSummary(app, await hubReadToday(app), day) as (T & TodayFile) | null;
+}
+
+export async function loadAllToday(day: string) {
   const [focus, plan, note, cards] = await Promise.all([
-    readAppToday<FocusToday>('focus'),
-    readAppToday<PlanToday>('plan'),
-    readAppToday<NoteToday>('note'),
-    readAppToday<CardsToday>('cards'),
+    readAppToday<FocusToday>('focus', day),
+    readAppToday<PlanToday>('plan', day),
+    readAppToday<NoteToday>('note', day),
+    readAppToday<CardsToday>('cards', day),
   ]);
   return { focus, plan, note, cards };
 }
@@ -34,14 +38,11 @@ export async function waitingForApp(app: QuickApp): Promise<boolean> {
   return inbox.length > 0;
 }
 
-const HUB_APPS: QuickApp[] = ['focus', 'plan', 'note', 'cards'];
-
 export async function waitingByApp(): Promise<Record<QuickApp, boolean>> {
-  const pairs = await Promise.all(HUB_APPS.map(async (app) => [app, await waitingForApp(app)] as const));
+  const pairs = await Promise.all(APPS.map(async ({ hub }) => [hub, await waitingForApp(hub)] as const));
   return Object.fromEntries(pairs) as Record<QuickApp, boolean>;
 }
 
 export function appDisplayName(app: QuickApp): string {
-  const names: Record<QuickApp, string> = { focus: 'Focus', plan: 'Plan', note: 'Note', cards: 'Cards' };
-  return names[app];
+  return APPS.find(a => a.hub === app)?.name ?? app;
 }
