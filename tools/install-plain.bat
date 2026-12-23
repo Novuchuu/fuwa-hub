@@ -18,9 +18,19 @@ where npm >nul 2>nul
 if errorlevel 1 goto nonode
 where cargo >nul 2>nul
 if errorlevel 1 goto norust
+set "CORE=%HERE%..\fuwa-core"
+if not exist "%CORE%\src" (
+  where gh >nul 2>nul && gh repo clone Novuchuu/fuwa-core "%CORE%"
+)
+if not exist "%CORE%\src" goto nocore
 taskkill /im fuwa-hub.exe >nul 2>nul
 timeout /t 3 /nobreak >nul
 taskkill /im fuwa-hub.exe /f >nul 2>nul
+cd /d "%CORE%"
+if exist "node_modules\" goto havecoremods
+call npm ci
+if errorlevel 1 goto fail
+:havecoremods
 cd /d "%APP%"
 if exist "node_modules\.bin\tauri.cmd" goto havemods
 call npm ci
@@ -45,6 +55,11 @@ exit /b 1
 
 :norust
 echo   Rust was not found. Install it from https://rustup.rs and run this file again.
+pause
+exit /b 1
+
+:nocore
+echo   ..\fuwa-core is missing. Put the fuwa-core folder next to this repo, or install the GitHub CLI and run this again.
 pause
 exit /b 1
 
