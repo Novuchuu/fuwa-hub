@@ -1,7 +1,9 @@
 import { APPS, type QuickApp } from './apps';
 import type { loadAllToday } from './today';
 
-export function summaries(data: Awaited<ReturnType<typeof loadAllToday>>): Record<QuickApp, string> {
+type TodaySummaries = Pick<Awaited<ReturnType<typeof loadAllToday>>, 'focus' | 'plan' | 'note' | 'cards'>;
+
+export function summaries(data: TodaySummaries): Record<QuickApp, string> {
   const { focus, plan, note, cards } = data;
   const words = note?.wordCount ?? 0;
   return {

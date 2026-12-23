@@ -26,7 +26,10 @@
   let theme = $state(loadFamily());
   let tone = $state(loadToneMode());
   let now = $state(new Date());
-  let data = $state<Awaited<ReturnType<typeof loadAllToday>>>({ focus: null, plan: null, note: null, cards: null });
+  let data = $state<Awaited<ReturnType<typeof loadAllToday>>>({
+    focus: null, plan: null, note: null, cards: null,
+    pendingToday: { focus: null, plan: null, note: null, cards: null },
+  });
   let waiting = $state<Partial<Record<QuickApp, boolean>>>({});
   let pending = $state<PendingItem[]>([]);
   let modal = $state<Modal | null>(null);
@@ -99,12 +102,12 @@
         const [next, inbox, notes] = await Promise.all([loadAllToday(day), waitingByApp(), syncStrip()]);
         if (disposed) return;
         data = next;
-        pending = reconcilePending(pending, next, inbox);
+        pending = reconcilePending(pending, next.pendingToday, inbox);
         if (undo && pending.some(p => p.id === undo?.id && p.status === 'error')) undo = undefined;
         waiting = inbox;
         if (!syncing && notes[0] && notes[0].at > (latest?.at ?? 0)) {
           latest = notes[0];
-          syncResult = '';
+          if (!syncResult.includes('failed')) syncResult = '';
         }
       } catch (e) {
         notify(message(e));

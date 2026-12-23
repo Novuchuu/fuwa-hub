@@ -36,7 +36,7 @@ fn hub_read_today(app: String) -> Result<Option<String>, String> {
 
 #[tauri::command]
 fn hub_inbox_list(app: String) -> Result<Vec<fuwa_core::hub::InboxFile>, String> {
-    fuwa_core::hub::inbox_list(&app)
+    apps::list_inbox(&app)
 }
 
 #[tauri::command]
@@ -97,7 +97,7 @@ fn get_suite_away_folder(app: tauri::AppHandle) -> Result<Option<String>, String
     Ok(apps::load_paths(&paths_file(&app))?.away_folder)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_suite_away_folder(app: tauri::AppHandle, path: Option<String>) -> Result<(), String> {
     let file = paths_file(&app);
     let dirs = apps::LAUNCH_APPS
@@ -108,7 +108,9 @@ fn set_suite_away_folder(app: tauri::AppHandle, path: Option<String>) -> Result<
     let turn_on = path.as_deref().is_some_and(|p| !p.trim().is_empty());
     apps::save_folder(&file, &dirs, path.as_deref())?;
     if turn_on {
-        let _ = sync_run::run_suite_sync(&file);
+        tauri::async_runtime::spawn_blocking(move || {
+            let _ = sync_run::run_suite_sync(&file);
+        });
     }
     Ok(())
 }
