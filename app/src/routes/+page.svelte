@@ -19,7 +19,7 @@
   type Modal = { type: 'editor'; target: HubTarget; item?: RailItem } | { type: 'keys' | 'folder' };
   const shortcuts = [
     ['A / +', 'Quick add'], ['/', 'New note'], ['J / K', 'Move selection'], ['E', 'Edit item'],
-    ['Space', 'Check item'], ['X / U', 'Remove or undo in Focus'], ['D', 'Expand or collapse today'],
+    ['Space', 'Check item'], ['X / U', 'Remove or undo in Focus'], ['D', 'Show more or less of today'],
     ['F P N C', 'Open Focus, Plan, Note, or Cards'], ['R', 'Review cards'], ['S', 'Sync'],
     ['T / Shift T', 'Theme or tone'], ['?', 'Shortcuts'], ['Esc', 'Close']
   ];
@@ -49,8 +49,8 @@
   const rail = $derived(mergeRail(now.getHours() * 60 + now.getMinutes(), data.plan, data.focus, data.cards, data.note));
   const tasks = $derived(anytimeTasks(data.focus));
   const sections = $derived([
-    { title: 'Today', items: rail, target: 'event', icon: 'calendar', empty: 'Your day is open' },
-    { title: 'Anytime', items: tasks, target: 'task', icon: 'tasks', empty: 'No open tasks' }
+    { title: 'Today', items: rail, target: 'event', icon: 'calendar', empty: 'Your day is open', add: 'Add to today' },
+    { title: 'Anytime', items: tasks, target: 'task', icon: 'tasks', empty: 'No open tasks', add: 'Add task' }
   ] as const);
   const stats = $derived(summaries(data));
 
@@ -144,7 +144,7 @@
         clearTimeout(hideUndo);
         undo = { item, id: result.id };
         hideUndo = setTimeout(() => undo = undefined, 8000);
-      } else notify('Sent to ' + appDisplayName(cmd.app));
+      } else notify('Queued for ' + appDisplayName(cmd.app));
     } finally {
       writing = false;
     }
@@ -233,7 +233,7 @@
         <button class="tile" data-app={app.hub} title={'Open ' + app.name} onclick={() => launch(app.hub)}>
           <img src={'/apps/' + app.exe + '.png'} alt="" />
           <span class="summary"><strong>{app.name}</strong>
-            <small>{queued ? 'Waiting on ' + app.name : stats[app.hub]}</small>
+            <small>{queued ? 'Waiting for ' + app.name : stats[app.hub]}</small>
           </span>
           <Icon name="open" size={16} />
         </button>
@@ -242,7 +242,7 @@
 
     {#each pending.filter(p => p.status === 'error') as p (p.id)}
       <div class="spread notice" role="alert">
-        <span>{appDisplayName(p.app)} did not confirm “{p.text}” — {p.err}</span>
+        <span>{appDisplayName(p.app)} did not confirm “{p.text}”. {p.err}</span>
         <button onclick={() => pending = dropPendingId(pending, p.id)}>Dismiss</button>
       </div>
     {/each}
@@ -253,7 +253,7 @@
         <section aria-label={title} data-target={target}>
           <div class="spread head">
             <h2><Icon name={section.icon} size={21} />{title}</h2>
-            <button class="add" onclick={() => add(target)}><Icon name="add" size={16} />Add {target}</button>
+            <button class="add" onclick={() => add(target)}><Icon name="add" size={16} />{section.add}</button>
           </div>
           {#if items.length}
             <ul>
@@ -301,7 +301,6 @@
                 </g>
               </svg>
               <h3>{section.empty}</h3>
-              <small>{target === 'event' ? 'Schedule, habits, and notes show here.' : 'Add a task to pick up when you’re ready.'}</small>
             </div>
           {/if}
           {#if items.length > 6}
@@ -335,7 +334,7 @@
 {#if undo || toast}
   <div class="toast" role="status">
     {#if undo}
-      Removal sent to Focus <button disabled={writing} onclick={() => undo && change(undo.item, 'restore')}>Undo</button>
+      Removal queued for Focus. <button disabled={writing} onclick={() => undo && change(undo.item, 'restore')}>Undo</button>
     {:else}{toast}{/if}
   </div>
 {/if}

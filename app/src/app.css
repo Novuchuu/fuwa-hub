@@ -132,6 +132,7 @@ h1 span { color: var(--accent); }
 .tile img { width: clamp(40px, 4vw, 52px); border-radius: 28%; }
 .tile svg { align-self: flex-start; margin: 2px 0 0 auto; color: var(--ink-soft); }
 .summary, .row-title span { min-width: 0; }
+.row-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 .summary strong { font-size: 18px; }
 .summary small { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft); font-weight: 500; margin-top: 2px; }
 .panels { grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); margin: 20px 0 8px; gap: 18px; }
@@ -143,12 +144,14 @@ section {
   padding: 0 clamp(18px, 2vw, 24px);
   min-width: 0;
 }
-.head { padding: 14px 0 13px; border-bottom: 1px solid var(--rule); }
+.head { padding: 14px 0 13px; border-bottom: 1px solid var(--rule); gap: 10px; }
+.head h2 { min-width: 0; }
+.head .add { flex-shrink: 0; }
 h2 { font-size: 22px; gap: 12px; }
 h2 svg, .add, .more { color: var(--accent); }
 .add, .more { font-size: 14px; padding: 6px 8px; gap: 5px; }
 .more { margin: 0 auto 14px; }
-.empty { min-height: clamp(190px, 28vh, 280px); text-align: center; display: grid; justify-items: center; align-content: center; gap: 6px; padding: 12px 8px 22px; }
+.empty { min-height: clamp(170px, 26vh, 250px); text-align: center; display: grid; justify-items: center; align-content: center; gap: 8px; padding: 16px 8px 22px; }
 .empty svg { color: var(--accent); margin-bottom: 4px; opacity: .92; }
 .empty small { max-width: 18em; }
 h3 { font-size: 18px; }

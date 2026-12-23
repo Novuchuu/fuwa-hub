@@ -30,16 +30,16 @@
   function save(next: string | null) {
     void run(async () => {
       await setSuiteAwayFolder(next);
-      saved(next ? 'Away folder saved for all apps.' : 'Away folder turned off.');
+      saved(next ? 'Saved for all apps.' : 'Away folder turned off.');
       close();
     });
   }
 </script>
 
 <Sheet title="Away folder" {close} {busy}>
-  <p>One folder for Focus, Plan, Note, and Cards. Each app uses its own encrypted subfolder. Sync the folder across your devices with Drive or similar.</p>
+  <p>One folder for the whole suite. Each app keeps an encrypted subfolder. Sync it across your devices with Drive or similar.</p>
   <form onsubmit={(e) => { e.preventDefault(); if (ready && path.trim()) save(path.trim()); }}>
-    <input aria-label="Fuwa folder path" placeholder="Fuwa folder path" disabled={busy || !ready} bind:value={path} />
+    <input aria-label="Away folder path" placeholder="Folder path" disabled={busy || !ready} bind:value={path} />
     {#if error}<div role="alert">{error}</div>{/if}
     <div class="actions">
       <button type="button" disabled={busy || !ready} onclick={() => run(async () => { path = await pickFuwaRootFolder() ?? path; })}>Choose folder…</button>
