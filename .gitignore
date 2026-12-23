@@ -1,4 +1,6 @@
-# Builds and the installer: never in git.
+# Builds, installers and release signing: never in git.
+signing/
+release/
 Fuwa Hub Setup.exe
 app/node_modules/
 tools/last-update-log.txt

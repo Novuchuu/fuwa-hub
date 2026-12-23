@@ -41,16 +41,18 @@ Keep **`fuwa-core`** in a folder next to **`fuwa-hub`** (same layout as the othe
 
 **Development:** `npm ci` in `../fuwa-core` and in `app`. From `app`, use `npm run tauri dev` for the full desktop loop or `npm run dev` for a browser preview on [http://localhost:1450](http://localhost:1450). Before a PR: `npm run verify` here and `cargo test` in `app/src-tauri`.
 
-**Releases:** day-to-day Windows installs use the `.bat` updaters above. A tagged **GitHub release** (Windows installer and signed checksums) uses `build-all.bat` and `make-release.bat` with `../fuwa-dev` beside this repo and a **`CHANGELOG.md`** section for that version — see **Release** in [`AGENTS.md`](AGENTS.md).
+**Releases:** daily Windows installs use the `.bat` updaters above. A tagged GitHub release uses `build-all.bat` and `make-release.bat` with `../fuwa-dev` and a `CHANGELOG.md` section for that version (`AGENTS.md` Release).
 
 ### Finding your apps
 
-Hub looks for executables on **PATH**, then `~/.local/bin` on Linux or each app’s folder under `%LOCALAPPDATA%` on Windows. Custom absolute paths in the Hub data folder’s **`paths.json`** win; use the `apps` object with keys like `fuwa-focus` and `fuwa-cards`.
+Hub looks for executables on **PATH**, then `~/.local/bin` on Linux or each app’s folder under `%LOCALAPPDATA%` on Windows. Custom absolute paths in the Hub data folder’s **`paths.json`** take precedence. Use the `apps` object with keys such as `fuwa-focus` and `fuwa-cards`.
 
 ## Where things live
 
     Install Fuwa Hub.bat    build and install (Windows)
     Update desktop app.bat  rebuild after code changes
+    build-all.bat           Windows installer into release\<version>\ (signed SHA256SUMS)
+    make-release.bat        publish a tagged GitHub release from the release PC
     app/                    dashboard UI and Tauri shell
     tools/updater.ps1       what the .bat files call
     flake.nix, nix/         Nix package for Linux
